@@ -162,7 +162,7 @@ export default function HomeSections() {
     }));
 
   return (
-    <div className="flex flex-col">
+    <div className="booking-ui flex flex-col">
       {/* Section intro, sits above the full-bleed stack */}
       <section className="relative w-full px-5 py-14 sm:px-6 sm:py-20">
         <Reveal direction="up">

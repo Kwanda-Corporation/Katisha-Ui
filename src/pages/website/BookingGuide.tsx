@@ -143,7 +143,7 @@ export default function BookingGuide() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="booking-ui min-h-screen bg-white">
       <SEO
         title="How to Book a Bus Ticket in Rwanda"
         description="Step-by-step guide to booking bus tickets online in Rwanda at RURA-approved prices with Katisha. Learn how to pay with MTN Mobile Money, Airtel Money & M-Pesa. Cancellation policy and travel tips."

@@ -253,7 +253,7 @@ export default function TopNav() {
   );
 
   return (
-    <header className="sticky top-0 z-30 bg-white border-b border-zinc-200" >
+    <header className="booking-ui sticky top-0 z-30 bg-white border-b border-zinc-200" >
       {announcement && !bannerDismissed && (
         <div className="text-white" style={{ background: 'var(--blue)' }}>
           <div className="flex items-center gap-2 px-3 sm:px-5 md:px-8 py-2">
