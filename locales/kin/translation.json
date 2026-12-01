@@ -141,11 +141,21 @@
     "registerDesc": "Iyandikishe nk'umukoresha mushya",
     "changeLanguage": "Hindura ururimi",
     "tagline": "Fata amatike ya bisi hirya no hino mu Rwanda",
-    "selectLanguageScript": "Murakaza neza!"
+    "selectLanguageScript": "Murakaza neza!",
+    "downloadAppTitle": "Koresha byinshi muri porogaramu ya Katisha",
+    "downloadAppDesc": "Porogaramu irihuse, ikora nta interineti, kandi ibika amatike yawe yose ahantu hamwe. Iyipakure kuri Google Play.",
+    "downloadAppCta": "Pakura kuri Google Play",
+    "continueOnWeb": "Komeza ku rubuga",
+    "appPerk1": "Fata kandi wishyure mu masegonda",
+    "appPerk2": "Irakora nta interineti — amatike abikwa kuri telefoni yawe",
+    "appPerk3": "Kurikirana urugendo no kubona ubutumwa ako kanya"
   },
   "booking": {
     "title": "Gura Itike ya Bisi",
     "subtitle": "Uzuza amakuru y'urugendo rwawe kugira ngo ubashe kubona itike.",
+    "appPromptTitle": "Fata vuba muri porogaramu",
+    "appPromptSubtitle": "Uri ku rubuga rwa telefoni — porogaramu ya Katisha iguha uburambe bwiza.",
+    "appPromptDesc": "Cunga amatike, kurikirana bisi kandi wishyure mu masegonda. Ibintu byose ukora hano bikorwa muri porogaramu, byihuse.",
     "step1": "Urugendo",
     "step2": "Inzira",
     "step3": "Igihe",
@@ -762,7 +772,9 @@
     "referrals": "Abafunguye link",
     "earnings": "Amafaranga",
     "payouts": "Kwishyura",
-    "promotions": "Promosiyo"
+    "promotions": "Promosiyo",
+    "getTheApp": "Fata porogaramu",
+    "downloadOnPlayStore": "Pakura porogaramu ya Katisha kuri Google Play"
   },
   "footer": {
     "description": "Urubuga rwo kodesha itike za bisi mu Rwanda n'Uburasirazuba bwa Afurika. Kwishyura ukoresheje MTN Mobile Money, Airtel Money & M-Pesa. Gukurikirana igihe nyacyo.",
@@ -842,6 +854,7 @@
     "title": "Amasosiyete y'ibisi yacu",
     "desc": "Gereranya ibigihe n'ibiciro by'amasosiyete y'ibisi yemewe na RURA avuye i Kigali.",
     "viewRoutes": "Reba inzira",
+    "routesFromKigali": "Inzira ziva i Kigali",
     "featured": "Byemejwe"
   },
   "pickupManagement": {

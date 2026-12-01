@@ -141,11 +141,21 @@
     "registerDesc": "Inscrivez-vous en tant que nouvel utilisateur",
     "changeLanguage": "Changer de langue",
     "tagline": "Réservez des billets de bus à travers le Rwanda",
-    "selectLanguageScript": "bienvenue à bord !"
+    "selectLanguageScript": "bienvenue à bord !",
+    "downloadAppTitle": "Faites plus avec l'application Katisha",
+    "downloadAppDesc": "L'application est plus rapide, fonctionne hors ligne et garde tous vos billets au même endroit. Téléchargez-la sur Google Play.",
+    "downloadAppCta": "Télécharger sur Google Play",
+    "continueOnWeb": "Continuer sur le web",
+    "appPerk1": "Réservez et payez en quelques secondes",
+    "appPerk2": "Fonctionne hors ligne — vos billets sont sur votre téléphone",
+    "appPerk3": "Suivi du trajet en direct et alertes instantanées"
   },
   "booking": {
     "title": "Réserver un billet de bus",
     "subtitle": "Remplissez vos détails de voyage ci-dessous pour réserver votre place.",
+    "appPromptTitle": "Réservez plus vite dans l'app",
+    "appPromptSubtitle": "Vous êtes sur le web mobile — l'application Katisha vous offre une meilleure expérience.",
+    "appPromptDesc": "Gérez vos billets, suivez votre bus et payez en quelques secondes. Tout ce que vous faites ici fonctionne dans l'app, en plus rapide.",
     "step1": "Voyage",
     "step2": "Itinéraire",
     "step3": "Horaire",
@@ -762,7 +772,9 @@
     "referrals": "Parrainages",
     "earnings": "Gains",
     "payouts": "Paiements",
-    "promotions": "Promotions"
+    "promotions": "Promotions",
+    "getTheApp": "Obtenir l'app",
+    "downloadOnPlayStore": "Télécharger l'application Katisha sur Google Play"
   },
   "footer": {
     "description": "La plateforme leader de réservation de billets de bus au Rwanda. Réservez des itinéraires interurbains et en Afrique de l'Est en ligne avec MTN Mobile Money, Airtel Money et M-Pesa. Suivi en temps réel, e-billets instantanés.",
@@ -842,6 +854,7 @@
     "title": "Nos compagnies de bus",
     "desc": "Comparez les horaires et les tarifs des transporteurs agréés RURA au départ de Kigali.",
     "viewRoutes": "Voir les itinéraires",
+    "routesFromKigali": "Trajets depuis Kigali",
     "featured": "Mis en avant"
   },
   "pickupManagement": {

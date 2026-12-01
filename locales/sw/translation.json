@@ -141,11 +141,21 @@
     "registerDesc": "Jisajili kama mtumiaji mpya",
     "changeLanguage": "Badilisha lugha",
     "tagline": "Nunua tiketi za basi kote Rwanda",
-    "selectLanguageScript": "Karibu!"
+    "selectLanguageScript": "Karibu!",
+    "downloadAppTitle": "Fanya zaidi na programu ya Katisha",
+    "downloadAppDesc": "Programu ni haraka, inafanya kazi bila mtandao, na huhifadhi tiketi zako zote mahali pamoja. Ipakue kwenye Google Play.",
+    "downloadAppCta": "Pakua kwenye Google Play",
+    "continueOnWeb": "Endelea kwenye wavuti",
+    "appPerk1": "Hifadhi na lipa kwa sekunde",
+    "appPerk2": "Inafanya kazi bila mtandao — tiketi zako ziko kwenye simu yako",
+    "appPerk3": "Ufuatiliaji wa safari moja kwa moja na arifa za papo hapo"
   },
   "booking": {
     "title": "Nunua Tiketi ya Basi",
     "subtitle": "Jaza maelezo yako ya safari hapa chini ili kuhifadhi nafasi yako.",
+    "appPromptTitle": "Hifadhi haraka kupitia programu",
+    "appPromptSubtitle": "Uko kwenye wavuti ya simu — programu ya Katisha inakupa uzoefu bora.",
+    "appPromptDesc": "Simamia tiketi, fuatilia basi na lipa kwa sekunde. Kila kitu unachofanya hapa kinafanya kazi kwenye programu, kwa haraka zaidi.",
     "step1": "Safari",
     "step2": "Njia",
     "step3": "Ratiba",
@@ -762,7 +772,9 @@
     "referrals": "Mapendekezo",
     "earnings": "Mapato",
     "payouts": "Malipo",
-    "promotions": "Ofa"
+    "promotions": "Ofa",
+    "getTheApp": "Pata programu",
+    "downloadOnPlayStore": "Pakua programu ya Katisha kwenye Google Play"
   },
   "footer": {
     "description": "Jukwaa la kununua tiketi za basi Rwanda na Afrika Mashariki. Lipa kwa MTN Mobile Money, Airtel Money & M-Pesa. Fuatilia safari yako kwa wakati halisi.",
@@ -842,6 +854,7 @@
     "title": "Makampuni yetu ya mabasi",
     "desc": "Linganisha ratiba na bei kutoka kwa waendeshaji walioidhinishwa na RURA wanaoondoka Kigali.",
     "viewRoutes": "Angalia njia",
+    "routesFromKigali": "Njia kutoka Kigali",
     "featured": "Imependekezwa"
   },
   "pickupManagement": {

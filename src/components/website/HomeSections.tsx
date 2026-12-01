@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import AgencyLogoCarousel, { type CarouselAgency } from './AgencyLogoCarousel';
+import AgencyShowcase, { type AgencyShowcaseItem } from './AgencyShowcase';
 import { Reveal } from './ScrollReveal';
 import {
   SCRIPT_FONT,
   Sparkles,
   CommaSquiggle,
   SquigglyUnderline,
-  CurvedArrow,
   HighlightWord,
   WaveDivider,
   StickyCallout,
@@ -108,7 +107,7 @@ function DestinationPanel({
             <Link
               to={`/book?to=${encodeURIComponent(dest.to)}`}
               aria-label={`${t('guide.bookNow')} — ${dest.to} bus tickets`}
-              className="group inline-flex items-center gap-2 rounded-lg  full bg-blue-700 px-7 py-3.5 text-sm font-bold text-white no-underline transition-transform duration-200 hover:-translate-y-0.5"
+              className="group inline-flex items-center gap-2 rounded-full bg-blue-700 px-7 py-3.5 text-sm font-bold text-white no-underline transition-transform duration-200 hover:-translate-y-0.5"
             >
               {t('guide.bookNow')}
               <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
@@ -149,7 +148,7 @@ export default function HomeSections() {
     };
   }, []);
 
-  const carouselItems: CarouselAgency[] = agencies
+  const carouselItems: AgencyShowcaseItem[] = agencies
     .filter(a => agencyLogo(a.name))
     .map(a => ({
       id: a._id,
@@ -204,29 +203,31 @@ export default function HomeSections() {
       </section>
 
       {/* Agencies */}
-      <section className="relative w-full py-12 sm:py-16">
+      <section className="relative w-full bg-gradient-to-b from-white to-[var(--blue-tint)]/40 py-14 sm:py-20">
         {/* Wave back into white from the dark image stack */}
         <WaveDivider flip className="pointer-events-none absolute inset-x-0 top-0 h-14 w-full text-white" />
         <Reveal direction="up">
-          <div className="mx-auto mb-2 max-w-7xl px-5 text-center sm:px-6">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--blue)]">
+          <div className="mx-auto flex max-w-3xl flex-col items-center px-5 text-center sm:px-6">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--blue)]/15 bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--blue)] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <ShieldCheck size={13} strokeWidth={2.4} />
               {t('agencies.eyebrow')}
-            </p>
-            <div className="relative mx-auto mt-2 inline-block">
-              <h2 className="text-xl font-bold tracking-tight text-[var(--text)] sm:text-2xl">
+            </span>
+            <div className="relative mt-4 inline-block">
+              <h2 className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl md:text-4xl">
                 {t('agencies.title')}
               </h2>
-              <SquigglyUnderline className="mx-auto mt-0.5 h-2.5 w-36 text-[var(--blue)]/60" />
+              <SquigglyUnderline className="mx-auto mt-1 h-2.5 w-36 text-[var(--blue)]/60" />
             </div>
-            <div className="relative mx-auto mt-3 flex max-w-2xl items-start justify-center gap-2">
-              <p className="text-[14px] leading-relaxed text-[var(--text-sub)]">
-                {t('agencies.desc')}
-              </p>
-              <CurvedArrow className="mt-1 hidden h-14 w-9 shrink-0 text-[var(--blue)]/60 sm:block" />
-            </div>
+            <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-[var(--text-sub)] sm:text-[15px]">
+              {t('agencies.desc')}
+            </p>
           </div>
         </Reveal>
-        {carouselItems.length > 0 && <AgencyLogoCarousel items={carouselItems} />}
+        {carouselItems.length > 0 && (
+          <Reveal direction="up" delay={0.1} className="mt-10 sm:mt-12">
+            <AgencyShowcase items={carouselItems} />
+          </Reveal>
+        )}
       </section>
     </div>
   );
