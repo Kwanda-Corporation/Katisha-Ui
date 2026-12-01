@@ -141,11 +141,21 @@
     "signInDesc": "Access your existing account",
     "registerDesc": "Register as a new user",
     "changeLanguage": "Change language",
-    "tagline": "Book bus tickets across Rwanda and East Africa"
+    "tagline": "Book bus tickets across Rwanda and East Africa",
+    "downloadAppTitle": "Do more in the Katisha app",
+    "downloadAppDesc": "The app is faster, works offline and keeps every ticket in one place. Download it from Google Play.",
+    "downloadAppCta": "Download on Google Play",
+    "continueOnWeb": "Continue on the web",
+    "appPerk1": "Book and pay in seconds",
+    "appPerk2": "Works offline — your tickets live on your phone",
+    "appPerk3": "Live trip tracking and instant alerts"
   },
   "booking": {
     "title": "Book a Bus Ticket",
     "subtitle": "Fill in your travel details below to book your seat.",
+    "appPromptTitle": "Book faster in the app",
+    "appPromptSubtitle": "You're on the mobile web — the Katisha app gives you a better experience.",
+    "appPromptDesc": "Manage tickets, track your bus and pay in seconds. Everything you do here works in the app, just faster.",
     "step1": "Journey",
     "step2": "Route",
     "step3": "Schedule",
@@ -762,7 +772,9 @@
     "referrals": "Referrals",
     "earnings": "Earnings",
     "payouts": "Payouts",
-    "promotions": "Promotions"
+    "promotions": "Promotions",
+    "getTheApp": "Get the app",
+    "downloadOnPlayStore": "Download the Katisha app on Google Play"
   },
   "footer": {
     "description": "Rwanda's leading bus ticket booking platform. Book intercity and cross-border bus routes online from Kigali. Pay with MTN Mobile Money, Airtel Money & M-Pesa. Real-time tracking, instant e-tickets.",
@@ -842,6 +854,7 @@
     "title": "Our bus agencies",
     "desc": "Compare schedules and fares from RURA-approved bus operators in Rwanda.",
     "viewRoutes": "View routes",
+    "routesFromKigali": "Routes from Kigali",
     "featured": "Featured"
   },
   "pickupManagement": {

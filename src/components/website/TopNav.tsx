@@ -5,6 +5,7 @@ import { ChevronDown, Phone, Mail, Globe, LogOut, Menu, Megaphone, X } from 'luc
 import { motion, AnimatePresence } from 'framer-motion';
 import BusAnimation from '../ui/BusAnimation';
 import Logo from '../ui/Logo';
+import PlayStoreButton from './PlayStoreButton';
 import ReactCountryFlag from 'react-country-flag';
 import { api } from '../../api';
 
@@ -156,7 +157,7 @@ export default function TopNav() {
       {!isLoggedIn && (
         <div className="px-2 pb-1.5 space-y-1">
           <Link to="/dashboard/promoter/setup" onClick={() => setProfileOpen(false)}
-            className="block w-full text-center px-4 py-2 rounded-lg text-[14px] font-semibold no-underline"
+            className="block w-full text-center px-4 py-2 rounded-full text-[14px] font-semibold no-underline"
             style={{ background: 'var(--blue)', color: 'white' }}
           >
             Become a promoter
@@ -178,6 +179,9 @@ export default function TopNav() {
         >
           {t('nav.trackBooking')}
         </Link>
+        <div className="px-3 py-2">
+          <PlayStoreButton size="sm" label={t('nav.getTheApp')} className="w-full" />
+        </div>
       </div>
 
       {isLoggedIn && (
@@ -205,7 +209,7 @@ export default function TopNav() {
             <button
               key={lang.code}
               onClick={() => switchLang(lang.code)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer border-none"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[13px] font-semibold cursor-pointer border-none"
               style={{
                 background: i18n.language === lang.code ? 'var(--blue)' : 'var(--border)',
                 color: i18n.language === lang.code ? 'white' : 'var(--text-sub)',
@@ -286,18 +290,17 @@ export default function TopNav() {
         <div className="flex items-center gap-0.5 sm:gap-1">
           <Link
             to="/book"
-            className="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[13px] sm:text-[15px] font-semibold transition-all duration-200 no-underline whitespace-nowrap"
+            className="px-3.5 sm:px-4 py-1.5 rounded-full text-[13px] sm:text-[15px] font-semibold transition-all duration-200 no-underline whitespace-nowrap"
             style={path === '/book' || path === '/' ? { background: 'var(--blue)', color: 'white' } : { color: 'var(--text-muted)' }}
           >
             {t('nav.bookTicket')}
           </Link>
           <Link
             to="/track"
-            className="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[13px]  sm:text-[15px] font-semibold transition-all duration-200 no-underline whitespace-nowrap"
+            className="px-3.5 sm:px-4 py-1.5 rounded-full text-[13px]  sm:text-[15px] font-semibold transition-all duration-200 no-underline whitespace-nowrap"
             style={path.startsWith('/track') || path.startsWith('/my-bookings') ? { background: 'var(--blue)', color: 'white' } : { color: 'var(--text-black)' }}
           >
             {t('nav.trackBooking')}
-            <div className="w-full hover:bg-blue-400 transition-all durration-500 h-[2px] bg-blue-700"></div>
           </Link>
         </div>
 
@@ -310,13 +313,17 @@ export default function TopNav() {
         <div className="hidden md:flex lg:hidden flex-1" />
 
         {/* Desktop: dropdown tabs + language toggle */}
-        <div className="hidden md:flex items-center gap-0.5 ml-auto">
+        <div className="hidden md:flex items-center gap-1 ml-auto">
+
+          {/* Get the app on Google Play */}
+          <PlayStoreButton size="sm" className="hidden lg:inline-flex" />
+          <PlayStoreButton size="sm" iconOnly className="hidden md:inline-flex lg:hidden" />
 
           {/* Language toggle */}
           <div className="relative">
             <button
               onClick={() => setLangOpen(!langOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ml-1 border-none"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer ml-1 border-none"
               style={{ color: 'var(--text-muted)', background: 'transparent' }}
             >
               <Globe size={12} strokeWidth={2} />
@@ -360,11 +367,12 @@ export default function TopNav() {
 
         {/* Right side: auth + account/menu */}
         <div className="flex items-center gap-1 shrink-0 ml-auto md:ml-0">
+          <PlayStoreButton iconOnly variant="outline" className="md:hidden" />
           {isLoggedIn ? (
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileOpen(!profileOpen)}
-                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[13px] font-semibold transition-all cursor-pointer border-none"
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer border-none"
                 style={{ background: 'var(--blue)', color: 'white' }}
                 aria-label="Account menu"
               >
@@ -394,7 +402,7 @@ export default function TopNav() {
               <div className="relative md:hidden" ref={profileRef}>
                 <button
                   onClick={() => setProfileOpen(!profileOpen)}
-                  className="w-9 h-9 flex items-center justify-center rounded-lg cursor-pointer border-none"
+                  className="w-9 h-9 flex items-center justify-center rounded-full cursor-pointer border-none"
                   style={{ color: 'var(--blue-dark)', background: 'var(--blue-light)' }}
                   aria-label="Menu"
                 >
