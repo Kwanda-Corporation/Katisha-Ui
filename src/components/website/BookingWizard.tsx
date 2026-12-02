@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../ui/Toast';
 import PaymentModal, { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
 import PlayStoreButton from './PlayStoreButton';
+import { isMobileDevice } from '../../utils/device';
 import i18n from '../../i18n';
 import { searchRoutesOffline } from '../../services/offlineData';
 import { cacheTicketWithImage, cacheTicket } from '../../services/ticketCache';
@@ -226,21 +227,6 @@ function normalizeAgencyRoutes(routes: any[], origin: string, destination: strin
 
 const APP_PROMPT_SEEN_KEY = 'vdk_app_prompt_seen';
 
-/**
- * Mobile-web check used to decide whether to nudge visitors towards the app.
- * iPadOS reports itself as desktop Safari, so a narrow viewport is also treated
- * as mobile.
- */
-function isMobileBrowser(): boolean {
-  if (typeof window === 'undefined') return false;
-  const ua = navigator.userAgent || '';
-  const uaMobile = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(ua);
-  const narrow = typeof window.matchMedia === 'function'
-    ? window.matchMedia('(max-width: 767px)').matches
-    : window.innerWidth <= 767;
-  return uaMobile || narrow;
-}
-
 function hasSeenAppPrompt(): boolean {
   try {
     return sessionStorage.getItem(APP_PROMPT_SEEN_KEY) === '1';
@@ -349,7 +335,7 @@ export default function BookingWizard() {
 
     // Mobile-web visitors see the app nudge first; the destination picker is
     // deferred until they dismiss it so two sheets never stack on small screens.
-    const promptApp = isMobileBrowser() && !hasSeenAppPrompt();
+    const promptApp = isMobileDevice() && !hasSeenAppPrompt();
     if (promptApp) setShowAppPrompt(true);
 
     if (!to) {

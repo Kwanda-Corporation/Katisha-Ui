@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import ReactCountryFlag from 'react-country-flag'
 import { SCRIPT_FONT, Sparkles, SquigglyUnderline } from '../../components/website/HandDrawn'
 import PlayStoreButton from '../../components/website/PlayStoreButton'
+import { isMobileDevice } from '../../utils/device'
 
 const ROLE_HOME: Record<string, string> = {
   system_admin: '/dashboard/overview-admin',
@@ -147,7 +148,8 @@ export default function Onboarding() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
-  // Two-step welcome: pick a language, then offer the app before continuing.
+  // Mobile visitors get a second step offering the app; desktop goes straight
+  // to the booking area after choosing a language.
   const [step, setStep] = useState<'language' | 'app'>('language')
 
   useEffect(() => {
@@ -157,10 +159,19 @@ export default function Onboarding() {
     }
   }, [isAuthenticated, user, navigate])
 
+  // If the viewport grows to desktop while the app step is open, skip it.
+  useEffect(() => {
+    if (step === 'app' && !isMobileDevice()) navigate('/book', { replace: true })
+  }, [step, navigate])
+
   const handleLanguageSelect = (code: string) => {
     i18n.changeLanguage(code)
     localStorage.setItem('vdk_lang', code)
-    setStep('app')
+    if (isMobileDevice()) {
+      setStep('app')
+    } else {
+      navigate('/book')
+    }
   }
 
   const continueToBooking = () => navigate('/book')
@@ -284,13 +295,15 @@ export default function Onboarding() {
           users and search engines, rendered below the language picker. */}
       <HomeSeoContent />
 
-      {/* Persistent promoter entry point. Anchored top-left so it reads as the
-          newest thing on the screen; hidden from crawlers. */}
-      <EarnFromKatishaPill
-        label={t('promoter.earnFromKatisha')}
-        tooltip={t('promoter.earnTooltip')}
-        onClick={() => navigate('/dashboard/promoter/setup')}
-      />
+      {/* Promoter entry point. Only offered on the language step; the app
+          download step stays focused on installing the app. Hidden from crawlers. */}
+      {step === 'language' && (
+        <EarnFromKatishaPill
+          label={t('promoter.earnFromKatisha')}
+          tooltip={t('promoter.earnTooltip')}
+          onClick={() => navigate('/dashboard/promoter/setup')}
+        />
+      )}
     </div>
   )
 }
