@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, Check, Snowflake } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import SEO from '../../components/seo/SEO'
 import HomeSeoContent from '../../components/seo/HomeSeoContent'
 import { useAuth } from '../../contexts/AuthContext'
@@ -25,102 +25,6 @@ const LANGUAGES = [
   { code: 'sw', label: 'Kiswahili', countryCode: 'TZ' },
   { code: 'fr', label: 'Français', countryCode: 'FR' },
 ]
-
-/* Twinkle + snow positions are deterministic so the animation doesn't reshuffle
-   on every render. */
-const STARS = Array.from({ length: 10 }, (_, i) => ({
-  top: (i * 29 + 6) % 96,
-  left: (i * 37 + 4) % 94,
-  size: 3 + ((i * 3) % 5),
-  duration: 1.7 + ((i * 7) % 8) / 10,
-  delay: (i % 5) * 0.36,
-}));
-
-const SNOW = Array.from({ length: 12 }, (_, i) => ({
-  left: (i * 23 + 7) % 92,
-  size: 7 + ((i * 5) % 7),
-  duration: 2.2 + ((i * 11) % 9) / 10,
-  delay: (i % 6) * 0.46,
-  drift: i % 2 === 0 ? 4 + (i % 5) : -(4 + (i % 5)),
-  spin: i % 2 === 0 ? 60 : -60,
-}));
-
-/** Promoter entry point pinned to the top-left corner, with a field of
- * twinkling stars behind it and snow falling across the button itself. */
-function EarnFromKatishaPill({
-  label,
-  tooltip,
-  onClick,
-}: {
-  label: string;
-  tooltip: string;
-  onClick: () => void;
-}) {
-  return (
-    <div className="group fixed top-3 right-3 sm:top-12 sm:right-14 z-20">
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute right-0 sm:right-auto sm:left-0 top-[calc(100%+8px)] w-max max-w-[240px] rounded-lg bg-[var(--text)] px-3 py-2 text-xs text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
-      >
-        {tooltip}
-      </span>
-
-      {/* Stars sit behind the pill so the corner reads as highlighted. */}
-      <div className="pointer-events-none absolute -inset-10" aria-hidden="true">
-        <motion.span
-          className="absolute left-1/2 top-1/2 h-28 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ background: 'radial-gradient(closest-side, var(--blue), transparent)' }}
-          animate={{ opacity: [0.1, 0.22, 0.1], scale: [0.95, 1.05, 0.95] }}
-          transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        {STARS.map((s, i) => (
-          <motion.svg
-            key={i}
-            viewBox="0 0 24 24"
-            width={s.size}
-            height={s.size}
-            className="absolute text-[var(--blue)]"
-            style={{ top: `${s.top}%`, left: `${s.left}%` }}
-            animate={{ opacity: [0.1, 0.85, 0.1], scale: [0.7, 1.2, 0.7] }}
-            transition={{ duration: s.duration, delay: s.delay, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <path
-              d="M12 0 C 12.9 7.4 16.6 11.1 24 12 C 16.6 12.9 12.9 16.6 12 24 C 11.1 16.6 7.4 12.9 0 12 C 7.4 11.1 11.1 7.4 12 0 Z"
-              fill="currentColor"
-            />
-          </motion.svg>
-        ))}
-      </div>
-
-      <div className="relative">
-        <button
-          type="button"
-          className="relative inline-flex items-center gap-2 h-11  px-5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-normal transition-colors duration-500 cursor-pointer"
-          onClick={onClick}
-        >
-          
-          {label}
-        </button>
-
-        {/* Snow falls in front of the button, clipped to its rounded box. */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg" aria-hidden="true">
-          {SNOW.map((f, i) => (
-            <motion.span
-              key={i}
-              className="absolute top-0 text-white"
-              style={{ left: `${f.left}%` }}
-              initial={{ y: -18, opacity: 0 }}
-              animate={{ y: [-18, 46], x: [0, f.drift, 0], rotate: [0, f.spin, 0], opacity: [0, 0.9, 0.9, 0] }}
-              transition={{ duration: f.duration, delay: f.delay, repeat: Infinity, ease: 'linear' }}
-            >
-              <Snowflake size={f.size} strokeWidth={2.4} />
-            </motion.span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function TypewriterText({ text, delay = 40 }: { text: string; delay?: number }) {
   const [displayed, setDisplayed] = useState('')
@@ -240,21 +144,14 @@ export default function Onboarding() {
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               >
-                <div className="relative text-center mb-8">
-                  <Sparkles className="pointer-events-none absolute -top-10 right-2 h-10 w-24 text-[var(--blue)]/50" />
-                  <h2 className="font-[var(--font-body)] text-[1.75rem] font-semibold text-[var(--text)]">
+                <div className="mb-7">
+                  <h2 className="font-[var(--font-body)] text-[1.5rem] font-semibold text-[var(--text)]">
                     {t('onboarding.downloadAppTitle')}
                   </h2>
-                  <div className="mt-1 inline-block">
-                    <span className="text-xl text-[var(--blue)]" style={{ fontFamily: SCRIPT_FONT, fontWeight: 600 }}>
-                      {t('onboarding.tagline')}
-                    </span>
-                    <SquigglyUnderline className="mx-auto mt-0.5 h-2.5 w-40 text-[var(--blue)]/60" />
-                  </div>
                   <p className="font-[var(--font-body)] text-sm text-[var(--text-sub)] mt-2">{t('onboarding.downloadAppDesc')}</p>
                 </div>
 
-                <div className="rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--blue-tint)] via-white to-white p-5 space-y-3.5">
+                <div className="rounded-xl border border-[var(--border)] bg-white p-5 space-y-3.5">
                   {appPerks.map((perk, i) => (
                     <div key={i} className="flex items-start gap-3">
                       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--blue)] text-white">
@@ -274,7 +171,7 @@ export default function Onboarding() {
                 <button
                   type="button"
                   onClick={continueToBooking}
-                  className="mt-3 w-full h-11 rounded-full border border-[var(--border)] bg-white text-sm font-semibold text-[var(--text)] hover:border-[var(--blue)] hover:text-[var(--blue)] transition-colors cursor-pointer"
+                  className="mt-3 w-full h-11 rounded-xl border border-[var(--border)] bg-white text-sm font-semibold text-[var(--text)] hover:border-[var(--blue)] hover:text-[var(--blue)] transition-colors cursor-pointer"
                 >
                   {t('onboarding.continueOnWeb')}
                 </button>
@@ -294,16 +191,6 @@ export default function Onboarding() {
       {/* Visible landing content: describes the bus-booking service for both
           users and search engines, rendered below the language picker. */}
       <HomeSeoContent />
-
-      {/* Promoter entry point. Only offered on the language step; the app
-          download step stays focused on installing the app. Hidden from crawlers. */}
-      {step === 'language' && (
-        <EarnFromKatishaPill
-          label={t('promoter.earnFromKatisha')}
-          tooltip={t('promoter.earnTooltip')}
-          onClick={() => navigate('/dashboard/promoter/setup')}
-        />
-      )}
     </div>
   )
 }
