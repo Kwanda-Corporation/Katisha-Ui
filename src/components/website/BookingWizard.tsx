@@ -19,6 +19,7 @@ import { searchRoutesOffline } from '../../services/offlineData';
 import { cacheTicketWithImage, cacheTicket } from '../../services/ticketCache';
 import { useOnline } from '../../contexts/OnlineContext';
 import { ticketQuote, mnoFromPaymentMethod } from '../../utils/serviceFee';
+import { detectPaymentNetwork, paymentMethodForNetwork } from '../../utils/paymentNetwork';
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -554,12 +555,18 @@ export default function BookingWizard() {
     if (step !== 2) return;
     const available = PAYMENT_METHODS;
     if (available.length === 0) return;
-    if (!form.paymentMethod || !available.some(pm => pm.value === form.paymentMethod)) {
+    // Prefer the network the phone prefix reveals; otherwise fall back to the
+    // first available method. This keeps the fee quote in sync with the modal.
+    const detected = detectPaymentNetwork(form.phone);
+    const detectedValue = detected ? paymentMethodForNetwork(detected) : '';
+    if (detectedValue && detectedValue !== form.paymentMethod) {
+      setForm(f => ({ ...f, paymentMethod: detectedValue }));
+    } else if (!form.paymentMethod || !available.some(pm => pm.value === form.paymentMethod)) {
       setForm(f => ({ ...f, paymentMethod: available[0].value }));
     }
     // Online payment is the only option — open the payment modal directly.
     setShowPaymentModal(true);
-  }, [step, form.paymentMethod]);
+  }, [step, form.paymentMethod, form.phone]);
 
   /**/
 
@@ -871,6 +878,12 @@ export default function BookingWizard() {
     try {
       const selectedRoute = availableRoutes.find(r => r._id === form.routeId) || availableRoutes[0];
       const isGuest = !user;
+      // Final guard: the network encoded in the paying number always decides
+      // the provider, even if the user never tapped a payment-method card.
+      const detectedNetwork = detectPaymentNetwork(form.phone);
+      const resolvedPaymentMethod = detectedNetwork
+        ? paymentMethodForNetwork(detectedNetwork)
+        : form.paymentMethod;
       const bookingData: Record<string, any> = {
         routeId: selectedRoute?._id || form.routeId,
         agencyId: form.agencyId,
@@ -879,7 +892,7 @@ export default function BookingWizard() {
         travelDate: form.travelDate,
         travelTime: form.travelTime,
         seats: form.seats,
-        paymentMethod: form.paymentMethod,
+        paymentMethod: resolvedPaymentMethod,
         paymentChannel: 'pawapay_online',
         phone: form.phone,
         contactPhone: useExtraContactPhone ? (form.contactPhone.trim() || undefined) : form.phone,
@@ -1958,12 +1971,21 @@ export default function BookingWizard() {
           setShowPaymentModal(false);
           setStep(1);
         }}
+        paymentMethod={form.paymentMethod === 'airtel' ? 'airtel' : 'mtn'}
+        onPaymentMethodChange={(method) => {
+          setForm(f => ({ ...f, paymentMethod: paymentMethodForNetwork(method) }));
+        }}
         phoneValue={phoneDisplay}
         onPhoneChange={(raw) => {
           const digits = raw.replace(/\D/g, '').replace(/^250/, '').slice(0, 10);
           setPhoneInput(digits);
           const normalized = digits.replace(/^0+/, '').slice(0, 9);
-          setForm(f => ({ ...f, phone: `${t('booking.phonePrefix')} ${normalized}` }));
+          const network = detectPaymentNetwork(digits);
+          setForm(f => ({
+            ...f,
+            phone: `${t('booking.phonePrefix')} ${normalized}`,
+            ...(network ? { paymentMethod: paymentMethodForNetwork(network) } : {}),
+          }));
           if (errors.phone) setErrors(e => ({ ...e, phone: '' }));
         }}
         phoneError={errors.phone}

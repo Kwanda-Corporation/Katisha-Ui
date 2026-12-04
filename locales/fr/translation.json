@@ -429,6 +429,8 @@
     "paymentTitle": "Paiement",
     "paymentSubtitle": "Terminez votre réservation en toute sécurité à l'aide de l'un des moyens de paiement disponibles.",
     "choosePaymentMethod": "Choisissez le moyen de paiement",
+    "paymentMethod": "Moyen de paiement",
+    "paymentMethodAuto": "Détecté automatiquement à partir de votre numéro",
     "passengers": "Passagers",
     "cancel": "Annuler",
     "continuePayment": "Continuer le paiement",

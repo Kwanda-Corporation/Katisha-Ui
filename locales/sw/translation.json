@@ -435,6 +435,8 @@
     "paymentTitle": "Malipo",
     "paymentSubtitle": "Kamilisha uwekaji wako kwa usalama kwa kutumia mojawapo ya njia za malipo zilizopo.",
     "choosePaymentMethod": "Chagua njia ya kulipa",
+    "paymentMethod": "Njia ya malipo",
+    "paymentMethodAuto": "Inatambuliwa kiotomatiki kutokana na nambari yako",
     "passengers": "Abiria",
     "cancel": "Ghairi",
     "continuePayment": "Endelea Kulipa",

@@ -437,6 +437,8 @@
     "paymentTitle": "Kwishyura",
     "paymentSubtitle": "Suzuma ubwishyu bwawe, ishyura ukoresheje MTN cyangwa Airtel Money.",
     "choosePaymentMethod": "Hitamo uburyo bwo kwishyura",
+    "paymentMethod": "Uburyo bwo kwishyura",
+    "paymentMethodAuto": "Bimenyekana bikoresheje nomero yawe",
     "passengers": "Abagenzi",
     "cancel": "Kureka",
     "continuePayment": "Komeza Kwishyura",

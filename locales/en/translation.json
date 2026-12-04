@@ -445,6 +445,8 @@
     "paymentTitle": "Payment",
     "paymentSubtitle": "Complete your booking securely using one of the available payment methods.",
     "choosePaymentMethod": "Choose payment method",
+    "paymentMethod": "Payment method",
+    "paymentMethodAuto": "Detected automatically from your number",
     "passengers": "Passengers",
     "cancel": "Cancel",
     "continuePayment": "Continue Payment",

@@ -12,6 +12,7 @@ import {
   Copy,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { detectPaymentNetwork } from '../../utils/paymentNetwork';
 
 const getFocusable = (container: HTMLElement) =>
   Array.from(
@@ -264,7 +265,9 @@ function PaymentMethodIconsRow({
   return (
     <div className="md:hidden shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-[#E5E7EB] bg-[#F6F7F9]">
       <div className="flex items-center gap-2.5 min-w-0">
-        <span className="text-[11px] font-semibold text-[#52525B] shrink-0">{t('booking.choosePaymentMethod')}</span>
+        <span className="text-[11px] font-semibold text-[#52525B] shrink-0">
+          {t('booking.paymentMethod', { defaultValue: 'Payment method' })}
+        </span>
         <div className="flex items-center gap-1.5">
           {methods.map(method => {
             const isSelected = method.id === selected;
@@ -277,7 +280,7 @@ function PaymentMethodIconsRow({
                 onClick={() => method.enabled && onSelect(method.id)}
                 aria-label={label}
                 aria-pressed={isSelected}
-                className={`rounded-full transition-all duration-150 cursor-pointer ${isSelected ? 'ring-2 ring-[#0854AE] ring-offset-1 ring-offset-[#F6F7F9]' : 'opacity-75'}`}
+                className={`rounded-full transition-all duration-150 cursor-pointer ${isSelected ? 'ring-2 ring-[#0854AE] ring-offset-1 ring-offset-[#F6F7F9]' : 'opacity-60'}`}
               >
                 {method.icon}
               </button>
@@ -285,6 +288,9 @@ function PaymentMethodIconsRow({
           })}
         </div>
       </div>
+      <span className="text-[10px] font-medium text-[#71717A] text-right leading-tight max-w-[45%]">
+        {t('booking.paymentMethodAuto', { defaultValue: 'Detected automatically from your number' })}
+      </span>
     </div>
   );
 }
@@ -305,7 +311,12 @@ function PaymentMethodSidebar({
   return (
     <div className="hidden md:block w-[210px] shrink-0 bg-zinc-50 px-4 py-6 overflow-y-auto">
 
-      <h4 className="text-base font-bold text-[#111827] px-1 mb-3">{t('booking.choosePaymentMethod')}</h4>
+      <h4 className="text-base font-bold text-[#111827] px-1 mb-0.5">
+        {t('booking.paymentMethod', { defaultValue: 'Payment method' })}
+      </h4>
+      <p className="text-[11px] text-[#71717A] px-1 mb-3">
+        {t('booking.paymentMethodAuto', { defaultValue: 'Detected automatically from your number' })}
+      </p>
       <div className="space-y-1.5">
         {methods.map(method => {
           const isSelected = method.id === selected;
@@ -334,6 +345,7 @@ function PaymentMethodSidebar({
                 </span>
               )}
               {method.enabled && !isSelected && <ChevronRight size={16} className="text-[#A1A1AA] shrink-0" />}
+              {isSelected && <Check size={16} className="text-[#0854AE] shrink-0" />}
             </button>
           );
         })}
@@ -364,6 +376,9 @@ export interface PaymentModalProps {
   contactPhone?: string;
   onContactPhoneChange?: (value: string) => void;
   contactPhoneError?: string;
+  /** Selected network. The modal auto-detects this from `phoneValue` too. */
+  paymentMethod?: PaymentMethodId;
+  onPaymentMethodChange?: (id: PaymentMethodId) => void;
   total: number;
   /** Trip origin, accepted for API compatibility. */
   origin?: string;
@@ -397,6 +412,8 @@ export default function PaymentModal({
   contactPhone = '',
   onContactPhoneChange,
   contactPhoneError,
+  paymentMethod,
+  onPaymentMethodChange,
   total,
   submitting = false,
   onSubmit,
@@ -408,15 +425,22 @@ export default function PaymentModal({
   ussdHighlight,
 }: PaymentModalProps) {
   const { t } = useTranslation();
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>('mtn');
   const [copied, setCopied] = useState(false);
 
+  // The network is derived from the paying phone number. `paymentMethod` is the
+  // controlled value from the wizard; detection wins as soon as the prefix is
+  // recognised, so an Airtel number can never silently be sent as MTN.
+  const detectedMethod = detectPaymentNetwork(phoneValue);
+  const selectedMethod: PaymentMethodId = detectedMethod ?? paymentMethod ?? 'mtn';
+
   useEffect(() => {
-    if (!open) {
-      setSelectedMethod('mtn');
-      setCopied(false);
-    }
+    if (!open) setCopied(false);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !detectedMethod) return;
+    if (detectedMethod !== paymentMethod) onPaymentMethodChange?.(detectedMethod);
+  }, [open, detectedMethod, paymentMethod, onPaymentMethodChange]);
 
   const currency = t('booking.currency');
   const canPay = useFreeTicket || (!!phoneValue && !phoneError);
@@ -425,6 +449,13 @@ export default function PaymentModal({
   // providers share the phone-entry + USSD UI below, just with a different
   // provider name shown to the user.
   const providerName = selectedMethod === 'airtel' ? t('booking.airtel', { defaultValue: 'Airtel Money' }) : t('booking.momo', { defaultValue: 'MTN MoMo' });
+
+  const handleSelect = (id: PaymentMethodId) => {
+    // A recognised phone prefix always wins; manual taps only fill the gap
+    // while the number is still incomplete.
+    if (detectedMethod) return;
+    onPaymentMethodChange?.(id);
+  };
 
   const handleCopy = async () => {
     if (!ussdCode) return;
@@ -464,10 +495,10 @@ export default function PaymentModal({
         </button>
 
         {/* Sidebar (desktop) */}
-        <PaymentMethodSidebar selected={selectedMethod} onSelect={setSelectedMethod} total={total} />
+        <PaymentMethodSidebar selected={selectedMethod} onSelect={handleSelect} total={total} />
 
         {/* Mobile payment-method icons row */}
-        <PaymentMethodIconsRow selected={selectedMethod} onSelect={setSelectedMethod} />
+        <PaymentMethodIconsRow selected={selectedMethod} onSelect={handleSelect} />
 
         {/* Main panel */}
         <div className="flex-1 min-w-0 flex flex-col overflow-y-auto">
