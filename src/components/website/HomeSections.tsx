@@ -21,6 +21,10 @@ interface Agency {
   _id: string;
   name: string;
   featured?: boolean;
+  rating?: number;
+  reviewCount?: number;
+  amenities?: string[];
+  highlighted?: boolean;
 }
 
 const agencySlug = (name: string) => (name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -157,6 +161,10 @@ export default function HomeSections() {
       logo: agencyLogo(a.name)!,
       darkBg: agencyNeedsDarkBg(a.name),
       featured: a.featured,
+      rating: a.rating,
+      reviewCount: a.reviewCount,
+      amenities: a.amenities,
+      highlighted: a.highlighted,
       slug: agencySlug(a.name),
     }));
 

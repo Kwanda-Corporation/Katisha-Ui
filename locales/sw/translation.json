@@ -869,7 +869,19 @@
     "desc": "Linganisha ratiba na bei kutoka kwa waendeshaji walioidhinishwa na RURA wanaoondoka Kigali.",
     "viewRoutes": "Angalia njia",
     "routesFromKigali": "Njia kutoka Kigali",
-    "featured": "Imependekezwa"
+    "featured": "Imependekezwa",
+    "highlighted": "Imeangaziwa",
+    "ratingAria": "Imekadiriwa {{rating}} kati ya 5 kulingana na maoni {{count}}",
+    "amenityWifi": "Wi-Fi bure",
+    "amenityClean": "Banda safi",
+    "amenityCharging": "Kuchaji simu",
+    "amenityWater": "Maji ya chupa",
+    "amenityAc": "Kiyoyozi",
+    "amenityTv": "Televisheni ya burudani",
+    "amenityReclining": "Viti vinavyoinama",
+    "amenityToilet": "Choo ndani ya basi",
+    "amenityRefreshments": "Vitafunio",
+    "amenityLuggage": "Msaada wa mizigo"
   },
   "pickupManagement": {
     "title": "Orodha za Kuokota",

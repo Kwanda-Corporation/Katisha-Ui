@@ -4,10 +4,11 @@ import {
   Bus, Plus, Search, X, Check,
   AlertCircle, MoreHorizontal, Eye, Power, Phone, Mail,
   MapPin, ChevronDown, Users, Clock, Loader2,
-  Hash, Star, BadgeAlert, Pencil,
+  Hash, Star, BadgeAlert, Pencil, Crown,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button, Input, PageHeader, Modal, StatCard } from '../../components/ui';
+import { AGENCY_AMENITIES } from '../../config/agencyAmenities';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Agency {
@@ -26,6 +27,9 @@ interface Agency {
   isActive: boolean;
   featured?: boolean;
   rating: number;
+  reviewCount?: number;
+  amenities?: string[];
+  highlighted?: boolean;
   complianceScore: number;
   vehiclesCount: number;
   driversCount: number;
@@ -70,7 +74,10 @@ function mapAgency(a: RawAgency): Agency {
     licenseExpiry: a.licenseExpiry,
     isActive: a.isActive ?? a.status === 'active',
     featured: a.featured ?? false,
-    rating: a.rating ?? 0,
+    rating: Number(a.rating) || 0,
+    reviewCount: Number(a.reviewCount) || 0,
+    amenities: a.amenities ?? [],
+    highlighted: a.highlighted ?? false,
     complianceScore: a.complianceScore ?? 100,
     vehiclesCount: a.vehiclesCount ?? 0,
     driversCount: a.driversCount ?? 0,
@@ -237,15 +244,30 @@ function EditAgencyModal({ agency, onClose, onSaved }: {
     accountType: (agency.accountType ?? 'mom') as 'mom' | 'airtel' | 'mpesa',
     accountNumber: agency.accountNumber ?? '',
     accountName: agency.accountName ?? '',
+    rating: String(Number(agency.rating) || 0),
+    reviewCount: String(Number(agency.reviewCount) || 0),
+    highlighted: agency.highlighted ?? false,
+    amenities: agency.amenities ?? [] as string[],
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const toggleAmenity = (key: string) => {
+    setForm(f => ({
+      ...f,
+      amenities: f.amenities.includes(key)
+        ? f.amenities.filter(a => a !== key)
+        : [...f.amenities, key],
+    }));
+  };
 
   const handleSubmit = async () => {
     if (!form.name.trim() || !form.contactPhone.trim() || !form.contactEmail.trim()) {
       setError('Name, email and phone are required.');
       return;
     }
+    const rating = Math.min(5, Math.max(0, Number(form.rating) || 0));
+    const reviewCount = Math.max(0, Math.round(Number(form.reviewCount) || 0));
     setSaving(true); setError('');
     const res = await authFetch(`/agencies/${agency.id}`, {
       method: 'PATCH',
@@ -258,6 +280,10 @@ function EditAgencyModal({ agency, onClose, onSaved }: {
         accountType: form.accountType,
         accountNumber: form.accountNumber.trim(),
         accountName: form.accountName.trim(),
+        rating,
+        reviewCount,
+        highlighted: form.highlighted,
+        amenities: form.amenities,
       }),
     });
     setSaving(false);
@@ -299,6 +325,83 @@ function EditAgencyModal({ agency, onClose, onSaved }: {
           <Input label="Account Number" value={form.accountNumber} onChange={e => setForm(f => ({ ...f, accountNumber: e.target.value }))} placeholder="e.g. 250788000020" />
         </div>
         <Input label="Account Name" value={form.accountName} onChange={e => setForm(f => ({ ...f, accountName: e.target.value }))} placeholder="Registered account name" />
+
+        <div className="pt-1 mt-1 border-t border-[var(--studio-border)]">
+          <p className="mt-3 mb-2 font-[var(--font-body)] text-sm font-semibold text-[var(--studio-text)]">Reputation & visibility</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Rating (0–5)"
+              type="number"
+              min={0}
+              max={5}
+              step={0.1}
+              value={form.rating}
+              onChange={e => setForm(f => ({ ...f, rating: e.target.value }))}
+              placeholder="e.g. 4.6"
+            />
+            <Input
+              label="Review count"
+              type="number"
+              min={0}
+              step={1}
+              value={form.reviewCount}
+              onChange={e => setForm(f => ({ ...f, reviewCount: e.target.value }))}
+              placeholder="e.g. 128"
+            />
+          </div>
+
+          <label className="mt-3 flex items-start gap-3 rounded-md border border-[var(--studio-border)] bg-[var(--fill-subtle)] px-3 py-2.5 cursor-pointer">
+            <span className={`mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${form.highlighted ? 'bg-[var(--gold)]' : 'bg-[var(--studio-border)]'}`}>
+              <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${form.highlighted ? 'translate-x-4' : 'translate-x-0.5'}`} />
+            </span>
+            <input
+              type="checkbox"
+              className="sr-only"
+              checked={form.highlighted}
+              onChange={e => setForm(f => ({ ...f, highlighted: e.target.checked }))}
+            />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 font-[var(--font-body)] text-sm font-medium text-[var(--studio-text)]">
+                <Crown size={13} className="text-[var(--gold-dark)]" /> Golden border
+              </span>
+              <span className="block font-[var(--font-body)] text-xs text-[var(--studio-text-sub)]">
+                Highlight this agency with a golden border on the website. Turn off to hide it.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className="pt-1 mt-1 border-t border-[var(--studio-border)]">
+          <p className="mt-3 mb-2 font-[var(--font-body)] text-sm font-semibold text-[var(--studio-text)]">Amenities & comfort</p>
+          <div className="grid grid-cols-2 gap-2">
+            {AGENCY_AMENITIES.map(amenity => {
+              const Icon = amenity.icon;
+              const checked = form.amenities.includes(amenity.key);
+              return (
+                <label
+                  key={amenity.key}
+                  className={`flex items-center gap-2 rounded-md border px-2.5 py-2 cursor-pointer text-sm transition-colors ${
+                    checked
+                      ? 'border-[var(--info)] bg-[var(--studio-accent-soft)] text-[var(--studio-text)]'
+                      : 'border-[var(--studio-border)] bg-white text-[var(--studio-text-sub)] hover:bg-[var(--fill-subtle)]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={checked}
+                    onChange={() => toggleAmenity(amenity.key)}
+                  />
+                  <span className={`flex h-5 w-5 items-center justify-center rounded border ${checked ? 'border-[var(--info)] bg-[var(--info)] text-white' : 'border-[var(--studio-border)] bg-white text-transparent'}`}>
+                    <Check size={12} />
+                  </span>
+                  <Icon size={14} className={checked ? 'text-[var(--info)]' : 'text-[var(--studio-text-muted)]'} />
+                  <span className="min-w-0 truncate">{amenity.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
       </div>
       <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-[var(--studio-border)]">
         <Button variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
@@ -329,9 +432,15 @@ function AgencyDrawer({ agency, onClose, onToggle, onEdit }: { agency: Agency; o
                     <Star size={10} fill="currentColor" /> Featured
                   </span>
                 )}
+                {agency.highlighted && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--gold-soft)] text-[var(--gold-dark)] border border-[var(--gold)]">
+                    <Crown size={10} /> Highlighted
+                  </span>
+                )}
                 {agency.rating > 0 && (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--studio-accent-soft)] text-[var(--studio-accent)]">
                     <Star size={10} fill="currentColor" /> {Number(agency.rating).toFixed(1)}
+                    {(agency.reviewCount ?? 0) > 0 && <span className="font-normal opacity-70">({agency.reviewCount})</span>}
                   </span>
                 )}
               </div>
@@ -364,6 +473,24 @@ function AgencyDrawer({ agency, onClose, onToggle, onEdit }: { agency: Agency; o
               </div>
             </div>
           )}
+
+          <div>
+            <p className="font-[var(--font-body)] text-xs font-semibold text-[var(--studio-text-sub)] mb-2">Amenities & comfort</p>
+            {(agency.amenities?.length ?? 0) > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {AGENCY_AMENITIES.filter(a => agency.amenities!.includes(a.key)).map(a => {
+                  const Icon = a.icon;
+                  return (
+                    <span key={a.key} className="inline-flex items-center gap-1 rounded-md border border-[var(--studio-border)] bg-white px-2 py-1 text-xs text-[var(--studio-text)]">
+                      <Icon size={11} className="text-[var(--info)]" /> {a.label}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="font-[var(--font-body)] text-xs text-[var(--studio-text-muted)]">No amenities set yet.</p>
+            )}
+          </div>
 
           <div className="rounded-md p-4 space-y-3.5 bg-[var(--fill-subtle)] border border-[var(--studio-border)]">
             {[
@@ -463,6 +590,11 @@ function AgenciesTab() {
     fetchAgencies();
   };
 
+  const toggleHighlight = async (agency: Agency) => {
+    await authFetch(`/agencies/${agency.id}`, { method: 'PATCH', body: JSON.stringify({ highlighted: !agency.highlighted }) });
+    fetchAgencies();
+  };
+
   return (
     <>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
@@ -523,6 +655,7 @@ function AgenciesTab() {
                         <p className="font-[var(--font-body)] font-medium text-[var(--studio-text)]">
                           {agency.name}
                           {agency.featured && <Star size={12} className="inline ml-1.5 mb-0.5 text-[var(--tone-warning-dot)]" fill="currentColor" />}
+                          {agency.highlighted && <Crown size={12} className="inline ml-1.5 mb-0.5 text-[var(--gold-dark)]" />}
                         </p>
                         {agency.contactPerson && <p className="font-[var(--font-body)] text-xs text-[var(--studio-text-sub)]">{agency.contactPerson}</p>}
                       </div>
@@ -566,6 +699,12 @@ function AgenciesTab() {
                           label: agency.featured ? 'Remove from top' : 'Feature at top',
                           color: 'var(--tone-warning-dot)',
                           action: () => toggleFeatured(agency),
+                        },
+                        {
+                          icon: <Crown size={13} />,
+                          label: agency.highlighted ? 'Turn off golden border' : 'Show golden border',
+                          color: 'var(--gold-dark)',
+                          action: () => toggleHighlight(agency),
                         },
                       ]}
                     />

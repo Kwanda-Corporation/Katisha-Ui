@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Bus, ArrowRight, Clock, MapPin, Phone } from 'lucide-react';
+import { AgencyHighlightBadge, AgencyRating, AmenityChips } from '../../components/website/AgencyDetails';
 import { api } from '../../api';
 import { viaLabelBefore } from '../../utils/via';
 import { ssrData } from '../../ssrData';
@@ -330,22 +331,34 @@ export default function RouteLandingPage({ slug: slugProp }: { slug?: string } =
                   return (
                     <div
                       key={r._id}
-                      className="rounded-lg border border-[var(--border)] bg-white p-5 flex flex-col gap-3"
+                      className={`rounded-lg border border-[var(--border)] bg-white p-5 flex flex-col gap-3 ${
+                        agency.highlighted ? 'agency-highlight' : ''
+                      }`}
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-11 h-11 rounded-lg bg-[var(--blue-bg)] text-[var(--blue-dark)] flex items-center justify-center text-lg font-bold shrink-0">
                           {(agency.name || '?')[0]}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-[var(--text)] truncate">{agency.name || 'Bus agency'}</p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-semibold text-[var(--text)] truncate">{agency.name || 'Bus agency'}</p>
+                            {agency.highlighted && <AgencyHighlightBadge />}
+                          </div>
                           <p className="text-xs text-[var(--text-muted)] flex items-center gap-1">
                             <MapPin size={11} /> {originName} → {destName}<span className="text-[var(--text-muted)]">{viaLabelBefore(r.via, resolved.destination)}</span>
                           </p>
+                          <AgencyRating
+                            className="mt-1"
+                            rating={agency.rating}
+                            reviewCount={agency.reviewCount}
+                            size={12}
+                          />
                         </div>
                         <div className="ml-auto text-right shrink-0">
                           <p className="font-bold text-[var(--blue-dark)]">{price ? `${price.toLocaleString()} RWF` : '—'}</p>
                         </div>
                       </div>
+                      <AmenityChips amenities={agency.amenities} limit={4} compact />
                       <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
                         {r.estimatedDuration && (
                           <span className="flex items-center gap-1"><Clock size={12} /> {r.estimatedDuration}</span>

@@ -8,6 +8,8 @@ import SEO from '../../components/seo/SEO';
 import TopNav from '../../components/website/TopNav';
 import SiteFooter from '../../components/website/SiteFooter';
 import { agencyLogo } from '../../services/agencyAssets';
+import { AgencyHighlightBadge, AgencyRating } from '../../components/website/AgencyDetails';
+import { AGENCY_AMENITIES } from '../../config/agencyAmenities';
 import { viaLabel } from '../../utils/via';
 import { ticketQuote } from '../../utils/serviceFee';
 import { SCRIPT_FONT, Sparkles, CommaSquiggle, SquigglyUnderline, StickyCallout, CTAMicrocopy } from '../../components/website/HandDrawn';
@@ -78,6 +80,11 @@ export default function AgencyLandingPage({ id: idProp, slug: slugProp }: { id?:
 
   const totalStops = routes.reduce((sum, r) => sum + (r.via ? 1 : 0), 0);
 
+  // Amenities are stored as keys; resolve them against the canonical catalogue
+  // so ordering and labels stay consistent everywhere on the public site.
+  const agencyAmenities: string[] = Array.isArray(agency?.amenities) ? agency.amenities : [];
+  const amenityItems = AGENCY_AMENITIES.filter((a) => agencyAmenities.includes(a.key));
+
   // Mirror the agency-selection modal's "all-in" per-seat price (ticket +
   // Katisha service fee + pawaPay processing fee) for a single seat paid with
   // MTN, so both surfaces show exactly the same amount to the customer.
@@ -115,6 +122,28 @@ export default function AgencyLandingPage({ id: idProp, slug: slugProp }: { id?:
             ...(agency.address ? { address: agency.address } : {}),
             ...(Array.isArray(agency.provinces) && agency.provinces.length
               ? { areaServed: agency.provinces.map((p: string) => ({ '@type': 'Place', name: p })) }
+              : {}),
+            ...(Number(agency.rating) > 0 && Number(agency.reviewCount) > 0
+              ? {
+                  aggregateRating: {
+                    '@type': 'AggregateRating',
+                    ratingValue: String(agency.rating),
+                    reviewCount: String(agency.reviewCount),
+                    bestRating: '5',
+                    worstRating: '1',
+                  },
+                }
+              : {}),
+            ...(Array.isArray(agency.amenities) && agency.amenities.length
+              ? {
+                  amenityFeature: AGENCY_AMENITIES
+                    .filter((a) => agency.amenities.includes(a.key))
+                    .map((a) => ({
+                      '@type': 'LocationFeatureSpecification',
+                      name: a.label,
+                      value: true,
+                    })),
+                }
               : {}),
             ...(routes.length
               ? {
@@ -185,11 +214,15 @@ export default function AgencyLandingPage({ id: idProp, slug: slugProp }: { id?:
                 </nav>
 
                 {logo ? (
-                  <div className="mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-white p-3 border border-[var(--border)] shadow-lg flex items-center justify-center">
+                  <div className={`mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-white p-3 border shadow-lg flex items-center justify-center ${
+                    agency.highlighted ? 'agency-highlight' : 'border-[var(--border)]'
+                  }`}>
                     <img src={logo} alt={`${name} logo`} className="w-full h-full object-contain" />
                   </div>
                 ) : (
-                  <div className="mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[var(--blue-bg)] border border-[var(--border)] text-[var(--blue-dark)] flex items-center justify-center text-4xl font-black">
+                  <div className={`mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[var(--blue-bg)] border text-[var(--blue-dark)] flex items-center justify-center text-4xl font-black ${
+                    agency.highlighted ? 'agency-highlight' : 'border-[var(--border)]'
+                  }`}>
                     {(name || '?')[0]}
                   </div>
                 )}
@@ -204,6 +237,11 @@ export default function AgencyLandingPage({ id: idProp, slug: slugProp }: { id?:
                     {name}
                   </h1>
                   <SquigglyUnderline className="mx-auto mt-1 h-3 w-48 text-[var(--blue)]" />
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <AgencyRating rating={agency.rating} reviewCount={agency.reviewCount} size={17} />
+                  {agency.highlighted && <AgencyHighlightBadge />}
                 </div>
 
                 <div className="relative mt-6 flex flex-wrap justify-center gap-2">
@@ -270,6 +308,36 @@ export default function AgencyLandingPage({ id: idProp, slug: slugProp }: { id?:
             )}
           </div>
         </section>
+
+        {agency && !notFound && amenityItems.length > 0 && (
+          <section className="w-full px-4 sm:px-8 pt-2 pb-8">
+            <div className="max-w-7xl mx-auto">
+              <h2 className="text-lg sm:text-xl font-bold mb-1 text-[var(--text)]">
+                <span className="mr-1 text-[var(--blue)]" style={{ fontFamily: SCRIPT_FONT, fontSize: '1.35rem' }}>on board</span>
+                {name} amenities
+              </h2>
+              <p className="text-sm mb-5 text-[var(--text-sub)]">
+                Comfort details confirmed by the operator.
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                {amenityItems.map((a) => {
+                  const Icon = a.icon;
+                  return (
+                    <div
+                      key={a.key}
+                      className="flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-3"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--blue-tint)] text-[var(--blue-dark)]">
+                        <Icon size={16} aria-hidden="true" />
+                      </span>
+                      <span className="text-sm font-medium text-[var(--text)]">{t(a.labelKey)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
 
         {agency && !notFound && (
           <section className="w-full px-4 sm:px-8 py-10">

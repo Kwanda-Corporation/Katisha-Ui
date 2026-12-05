@@ -6,6 +6,7 @@ import {
   Loader, Minus, Plus, Clock, Info, AlertCircle, X, ChevronDown, Search, Lock, Star, Route
 } from 'lucide-react';
 import { api, resolveImageUrl } from '../../api';
+import { AgencyRating, AmenityChips } from './AgencyDetails';
 import { captureReferralCode, clearReferralCode, getReferralCode } from '../../utils/referral';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSocket } from '../../contexts/SocketContext';
@@ -218,6 +219,9 @@ function normalizeAgencyRoutes(routes: any[], origin: string, destination: strin
     ? Array.from(byKey.values()).filter(r => (r.via || '').trim().toLowerCase() === v)
     : Array.from(byKey.values());
   list.sort((a, b) => {
+    const ha = a.agency?.highlighted ? 1 : 0;
+    const hb = b.agency?.highlighted ? 1 : 0;
+    if (ha !== hb) return hb - ha;
     const fa = a.agency?.featured ? 1 : 0;
     const fb = b.agency?.featured ? 1 : 0;
     if (fa !== fb) return fb - fa;
@@ -1173,7 +1177,7 @@ export default function BookingWizard() {
                     onClick={() => handleAgencySelect(route)}
                     className={`w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-lg text-left cursor-pointer border-none transition-colors duration-150 ${
                       selected ? 'bg-[var(--blue-bg)] text-[var(--blue-dark)]' : 'text-[var(--text)] hover:bg-[#F9FAFB]'
-                    }`}
+                    } ${route.agency?.highlighted ? 'agency-highlight-soft' : ''}`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-[13px] font-semibold ${selected ? 'bg-[var(--blue)]/15 text-[var(--blue)]' : 'bg-[#F3F4F6] text-[var(--text-sub)]'}`}>
@@ -1191,6 +1195,14 @@ export default function BookingWizard() {
                             <Star size={12} className="inline shrink-0 ml-1 mb-0.5 text-[#FCD34D]" fill="currentColor" />
                           )}
                         </span>
+                        {Number(route.agency?.rating) > 0 && (
+                          <AgencyRating
+                            className="mt-0.5"
+                            rating={route.agency.rating}
+                            reviewCount={route.agency.reviewCount}
+                            size={11}
+                          />
+                        )}
                         {showVia && (
                           <span className="sm:hidden inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--blue)]">
                             <Route size={10} /> via {route.via}
@@ -1200,6 +1212,9 @@ export default function BookingWizard() {
                           {form.origin} → {form.destination}
                           {route.estimatedDuration ? ` · ${route.estimatedDuration}` : ''}
                         </span>
+                        {Array.isArray(route.agency?.amenities) && route.agency.amenities.length > 0 && (
+                          <AmenityChips className="mt-1" amenities={route.agency.amenities} limit={4} compact />
+                        )}
                       </span>
                       {showVia && (
                         <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-lg bg-[var(--blue-bg)] text-[var(--blue)] shrink-0">

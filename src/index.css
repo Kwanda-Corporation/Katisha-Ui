@@ -69,6 +69,12 @@
   --blue-border: #E4E4E7;
   --blue-ink: #053165;
 
+  /* Golden accent used to highlight a promoted bus agency. Kept separate from
+     the brand blue so the border reads as a deliberate VIP treatment. */
+  --gold: #D4AF37;
+  --gold-dark: #A67C00;
+  --gold-soft: #FBF4DE;
+
   /* Modal panel heights. On phones the sheets fill 97% of the viewport; from the
      `sm` breakpoint up they fall back to the previous proportions. */
   --modal-h: 97dvh;
@@ -1027,6 +1033,33 @@ p {
 .skeleton-input {
   border-radius: var(--radius-md);
   height: 56px;
+}
+
+/* Golden highlight for promoted bus agencies. The admin dashboard toggles
+   these on an agency, so the same treatment is reused on showcase cards,
+   route listings and the agency landing page. */
+.agency-highlight,
+.agency-highlight:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold), 0 24px 48px -28px rgba(166, 124, 0, 0.7);
+}
+
+.agency-highlight-soft,
+.agency-highlight-soft:hover {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.agency-highlight-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  background: var(--gold-soft);
+  color: var(--gold-dark);
+  padding: 0.1rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .page-enter {

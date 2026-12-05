@@ -869,7 +869,19 @@
     "desc": "Gereranya ibigihe n'ibiciro by'amasosiyete y'ibisi yemewe na RURA avuye i Kigali.",
     "viewRoutes": "Reba inzira",
     "routesFromKigali": "Inzira ziva i Kigali",
-    "featured": "Byemejwe"
+    "featured": "Byemejwe",
+    "highlighted": "Yagaragajwe",
+    "ratingAria": "Yahawe amanota {{rating}} kuri 5 ashingiye ku bijyanye {{count}}",
+    "amenityWifi": "Wi-Fi ku buntu",
+    "amenityClean": "Imbere isukuye",
+    "amenityCharging": "Gucomeka telefone",
+    "amenityWater": "Amazi mu chupa",
+    "amenityAc": "Ikirere gikonje",
+    "amenityTv": "Televiziyo mu modoka",
+    "amenityReclining": "Intebe zinyeganyega",
+    "amenityToilet": "Ubwiherero mu modoka",
+    "amenityRefreshments": "Ibiryo byoroheje",
+    "amenityLuggage": "Gufasha mu mizigo"
   },
   "pickupManagement": {
     "title": "Urutonde rwo gufatira",

@@ -869,7 +869,19 @@
     "desc": "Compare schedules and fares from RURA-approved bus operators in Rwanda.",
     "viewRoutes": "View routes",
     "routesFromKigali": "Routes from Kigali",
-    "featured": "Featured"
+    "featured": "Featured",
+    "highlighted": "Highlighted",
+    "ratingAria": "Rated {{rating}} out of 5 based on {{count}} reviews",
+    "amenityWifi": "Free Wi-Fi",
+    "amenityClean": "Clean cabin",
+    "amenityCharging": "Phone charging",
+    "amenityWater": "Bottled water",
+    "amenityAc": "Air conditioning",
+    "amenityTv": "Entertainment TV",
+    "amenityReclining": "Reclining seats",
+    "amenityToilet": "Onboard toilet",
+    "amenityRefreshments": "Refreshments",
+    "amenityLuggage": "Luggage help"
   },
   "pickupManagement": {
     "title": "Pickup Lists",

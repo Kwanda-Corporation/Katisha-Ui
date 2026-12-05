@@ -869,7 +869,19 @@
     "desc": "Comparez les horaires et les tarifs des transporteurs agréés RURA au départ de Kigali.",
     "viewRoutes": "Voir les itinéraires",
     "routesFromKigali": "Trajets depuis Kigali",
-    "featured": "Mis en avant"
+    "featured": "Mis en avant",
+    "highlighted": "Mis en avant",
+    "ratingAria": "Noté {{rating}} sur 5 d'après {{count}} avis",
+    "amenityWifi": "Wi-Fi gratuit",
+    "amenityClean": "Cabine propre",
+    "amenityCharging": "Recharge de téléphone",
+    "amenityWater": "Eau en bouteille",
+    "amenityAc": "Climatisation",
+    "amenityTv": "Télévision à bord",
+    "amenityReclining": "Sièges inclinables",
+    "amenityToilet": "Toilettes à bord",
+    "amenityRefreshments": "Rafraîchissements",
+    "amenityLuggage": "Aide aux bagages"
   },
   "pickupManagement": {
     "title": "Listes de ramassage",
