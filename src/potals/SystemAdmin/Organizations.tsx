@@ -28,6 +28,7 @@ interface Agency {
   featured?: boolean;
   rating: number;
   reviewCount?: number;
+  priceNote?: string;
   amenities?: string[];
   highlighted?: boolean;
   complianceScore: number;
@@ -76,6 +77,7 @@ function mapAgency(a: RawAgency): Agency {
     featured: a.featured ?? false,
     rating: Number(a.rating) || 0,
     reviewCount: Number(a.reviewCount) || 0,
+    priceNote: a.priceNote ?? '',
     amenities: a.amenities ?? [],
     highlighted: a.highlighted ?? false,
     complianceScore: a.complianceScore ?? 100,
@@ -246,6 +248,7 @@ function EditAgencyModal({ agency, onClose, onSaved }: {
     accountName: agency.accountName ?? '',
     rating: String(Number(agency.rating) || 0),
     reviewCount: String(Number(agency.reviewCount) || 0),
+    priceNote: agency.priceNote ?? '',
     highlighted: agency.highlighted ?? false,
     amenities: agency.amenities ?? [] as string[],
   });
@@ -282,6 +285,7 @@ function EditAgencyModal({ agency, onClose, onSaved }: {
         accountName: form.accountName.trim(),
         rating,
         reviewCount,
+        priceNote: form.priceNote.trim(),
         highlighted: form.highlighted,
         amenities: form.amenities,
       }),
@@ -347,6 +351,17 @@ function EditAgencyModal({ agency, onClose, onSaved }: {
               value={form.reviewCount}
               onChange={e => setForm(f => ({ ...f, reviewCount: e.target.value }))}
               placeholder="e.g. 128"
+            />
+          </div>
+
+          <div className="mt-3">
+            <Input
+              label="Price note"
+              value={form.priceNote}
+              maxLength={120}
+              onChange={e => setForm(f => ({ ...f, priceNote: e.target.value }))}
+              placeholder="e.g. Direct bus · Free water"
+              helper="Custom words shown under the price when customers pick this agency."
             />
           </div>
 
@@ -471,6 +486,13 @@ function AgencyDrawer({ agency, onClose, onToggle, onEdit }: { agency: Agency; o
               <div className="h-1.5 bg-[var(--fill-subtle)] rounded-full overflow-hidden">
                 <div className="h-full rounded-full transition-all" style={{ width: `${agency.complianceScore}%`, background: agency.complianceScore >= 80 ? 'var(--tone-info-dot)' : agency.complianceScore >= 60 ? 'var(--tone-warning-dot)' : 'var(--solid-danger)' }} />
               </div>
+            </div>
+          )}
+
+          {agency.priceNote && (
+            <div className="rounded-md border border-[var(--gold)] bg-[var(--gold-soft)] px-3 py-2.5">
+              <p className="font-[var(--font-body)] text-xs font-semibold text-[var(--gold-dark)] mb-0.5">Price note</p>
+              <p className="font-[var(--font-body)] text-sm text-[var(--studio-text)]">{agency.priceNote}</p>
             </div>
           )}
 

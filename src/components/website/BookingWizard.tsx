@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bus, MapPin, Calendar, ArrowRight, ArrowLeft, Check, Smartphone,
-  Loader, Minus, Plus, Clock, Info, AlertCircle, X, ChevronDown, Search, Lock, Star, Route
+  Loader, Minus, Plus, Clock, Info, AlertCircle, X, ChevronDown, Search, Lock, Star, Route,
+  Tag, Crown
 } from 'lucide-react';
 import { api, resolveImageUrl } from '../../api';
 import { AgencyRating, AmenityChips } from './AgencyDetails';
@@ -1178,6 +1179,9 @@ export default function BookingWizard() {
                     className={`w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-lg text-left cursor-pointer border-none transition-colors duration-150 ${
                       selected ? 'bg-[var(--blue-bg)] text-[var(--blue-dark)]' : 'text-[var(--text)] hover:bg-[#F9FAFB]'
                     } ${route.agency?.highlighted ? 'agency-highlight-soft' : ''}`}
+                    style={route.agency?.highlighted
+                      ? { outline: '2px solid var(--gold)', outlineOffset: '-2px', boxShadow: '0 0 0 3px var(--gold-soft)' }
+                      : undefined}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-[13px] font-semibold ${selected ? 'bg-[var(--blue)]/15 text-[var(--blue)]' : 'bg-[#F3F4F6] text-[var(--text-sub)]'}`}>
@@ -1193,6 +1197,9 @@ export default function BookingWizard() {
                           )}
                           {route.agency?.featured && (
                             <Star size={12} className="inline shrink-0 ml-1 mb-0.5 text-[#FCD34D]" fill="currentColor" />
+                          )}
+                          {route.agency?.highlighted && (
+                            <Crown size={12} className="inline shrink-0 ml-1 mb-0.5 text-[var(--gold-dark)]" fill="currentColor" aria-label="Highlighted agency" />
                           )}
                         </span>
                         {Number(route.agency?.rating) > 0 && (
@@ -1223,20 +1230,33 @@ export default function BookingWizard() {
                       )}
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
-                      <span className="flex flex-col items-end leading-tight">
-                        {hasPromo && (
-                          <span className="text-[11px] font-medium text-black line-through">
-                            {perSeatTotalFor(originalPrice).toLocaleString()} {t('booking.currency')}
+                      <span className="flex items-center gap-1.5">
+                        <Tag
+                          size={13}
+                          aria-hidden="true"
+                          className="shrink-0 text-red-600"
+                          style={{ transform: 'rotate(200deg)' }}
+                        />
+                        <span className="flex flex-col items-end leading-tight">
+                          {hasPromo && (
+                            <span className="text-[11px] font-medium text-black line-through">
+                              {perSeatTotalFor(originalPrice).toLocaleString()} {t('booking.currency')}
+                            </span>
+                          )}
+                          <span className={`text-[13px] font-semibold whitespace-nowrap ${hasPromo ? 'text-red-600' : selected ? 'text-[var(--blue-dark)]' : 'text-[var(--text)]'}`}>
+                            {perSeatTotalFor(routePrice).toLocaleString()} {t('booking.currency')}
                           </span>
-                        )}
-                        <span className={`text-[13px] font-semibold whitespace-nowrap ${hasPromo ? 'text-red-600' : selected ? 'text-[var(--blue-dark)]' : 'text-[var(--text)]'}`}>
-                          {perSeatTotalFor(routePrice).toLocaleString()} {t('booking.currency')}
+                          {hasPromo && (
+                            <span className="text-[10px] font-semibold text-[var(--blue)]">
+                              {t('booking.onPromotion')}
+                            </span>
+                          )}
+                          {route.agency?.priceNote && (
+                            <span className="max-w-[150px] text-right text-[10px] font-semibold leading-tight text-[var(--gold-dark)]">
+                              {route.agency.priceNote}
+                            </span>
+                          )}
                         </span>
-                        {hasPromo && (
-                          <span className="text-[10px] font-semibold text-[var(--blue)]">
-                            {t('booking.onPromotion')}
-                          </span>
-                        )}
                       </span>
                       {selected && <Check size={16} className="shrink-0 text-[var(--blue)]" />}
                     </span>
