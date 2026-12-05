@@ -9,6 +9,7 @@ const QUICK_LINKS = [
   { to: '/my-bookings', label: 'My Bookings' },
   { to: '/guide', key: 'nav.howItWorks' },
   { to: '/privacy', label: 'Privacy Policy' },
+  { to: '/terms', label: 'Terms of Use' },
 ];
 
 // Only the curated, indexable route pages are linked here: pointing the

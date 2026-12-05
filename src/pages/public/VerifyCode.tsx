@@ -94,7 +94,7 @@ export default function VerifyCode() {
           <ShieldCheck size={28} color="var(--blue)" />
         </div>
 
-        <div className="flex justify-center gap-2">
+        <div className="flex justify-center gap-2 sm:gap-2.5">
           {otp.map((digit, i) => (
             <input
               key={i}
@@ -115,7 +115,8 @@ export default function VerifyCode() {
                   setOtp(paste.split(''))
                 }
               }}
-              className="w-12 h-14 text-center text-lg font-semibold font-[var(--font-body)] rounded-lg border border-[var(--auth-border)] bg-[var(--auth-field)] focus:border-[var(--blue)] focus:outline-none transition-all"
+              aria-label={`Digit ${i + 1}`}
+              className="auth-otp-input"
             />
           ))}
         </div>
