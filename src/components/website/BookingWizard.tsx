@@ -14,8 +14,6 @@ import { useSocket } from '../../contexts/SocketContext';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../ui/Toast';
 import PaymentModal, { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
-import PlayStoreButton from './PlayStoreButton';
-import { isMobileDevice } from '../../utils/device';
 import i18n from '../../i18n';
 import { searchRoutesOffline } from '../../services/offlineData';
 import { cacheTicketWithImage, cacheTicket } from '../../services/ticketCache';
@@ -231,24 +229,6 @@ function normalizeAgencyRoutes(routes: any[], origin: string, destination: strin
   return list;
 }
 
-const APP_PROMPT_SEEN_KEY = 'vdk_app_prompt_seen';
-
-function hasSeenAppPrompt(): boolean {
-  try {
-    return sessionStorage.getItem(APP_PROMPT_SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function markAppPromptSeen(): void {
-  try {
-    sessionStorage.setItem(APP_PROMPT_SEEN_KEY, '1');
-  } catch {
-    /* sessionStorage can be unavailable in private mode — ignore. */
-  }
-}
-
 interface BookingForm {
   journeyType: 'east_africa';
   origin: string;
@@ -321,14 +301,9 @@ export default function BookingWizard() {
   // Payment channel is always online via PawaPay
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
-  // Mobile-web visitors get an app nudge before the destination picker opens.
-  const [showAppPrompt, setShowAppPrompt] = useState(false);
-
   // Deep-link hydration: /book?to=Huye&agency=...&date=... from SEO landing
   // pages. Pre-fills the destination (origin is fixed to Kigali), jumps to the
-  // agency step, and auto-selects the agency when it serves the route. When
-  // there's NO deep link, the destination picker opens automatically as soon
-  // as the page loads (the city catalogue was already prefetched above).
+  // agency step, and auto-selects the agency when it serves the route.
   useEffect(() => {
     // Latch any ?ref= before deep-link handling, so a promoter link that also
     // carries ?to=/?date= still attributes the booking.
@@ -339,13 +314,11 @@ export default function BookingWizard() {
     const agency = params.get('agency') || params.get('agencyId');
     const date = params.get('date') || params.get('travelDate');
 
-    // Mobile-web visitors see the app nudge first; the destination picker is
-    // deferred until they dismiss it so two sheets never stack on small screens.
-    const promptApp = isMobileDevice() && !hasSeenAppPrompt();
-    if (promptApp) setShowAppPrompt(true);
-
+    // The destination picker opens automatically on load. Mobile visitors
+    // already choose between the app and web right after language selection,
+    // so we do not interrupt them again here.
     if (!to) {
-      if (!autoOpenedDestRef.current && !promptApp) {
+      if (!autoOpenedDestRef.current) {
         autoOpenedDestRef.current = true;
         setCityPickerField('destination');
       }
@@ -375,17 +348,6 @@ export default function BookingWizard() {
       setShowDateModal(true);
     }
   }, [showSchedule, form.travelDate]);
-
-  // Dismissing the app nudge always continues into the booking flow: if the
-  // destination is still empty, open the picker the prompt replaced.
-  const dismissAppPrompt = () => {
-    markAppPromptSeen();
-    setShowAppPrompt(false);
-    if (!form.destination && !autoOpenedDestRef.current) {
-      autoOpenedDestRef.current = true;
-      setCityPickerField('destination');
-    }
-  };
 
   const applyPendingAgency = (routes: any[]) => {
     const target = pendingAgencyRef.current;
@@ -1412,84 +1374,6 @@ export default function BookingWizard() {
     }
   };
 
-  const renderAppPromptModal = () => {
-    const perks = [
-      t('onboarding.appPerk1'),
-      t('onboarding.appPerk2'),
-      t('onboarding.appPerk3'),
-    ];
-
-    return (
-      <ModalFrame
-        open={showAppPrompt}
-        onClose={dismissAppPrompt}
-        labelledBy="app-prompt-title"
-        maxWidth={640}
-        sheet
-        height={MODAL_VIEWPORT_HEIGHT}
-      >
-        <div className="flex flex-col min-h-0 flex-1">
-          <div className="flex items-start justify-between gap-3 px-5 sm:px-8 pt-4 sm:pt-8 pb-2 shrink-0">
-            <div className="min-w-0">
-              <h2 id="app-prompt-title" className="text-lg font-bold text-[var(--text)]">
-                {t('booking.appPromptTitle')}
-              </h2>
-              <p className="text-[13px] text-[var(--text-sub)] mt-0.5">
-                {t('booking.appPromptSubtitle')}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={dismissAppPrompt}
-              aria-label={t('common.close')}
-              className="w-9 h-9 rounded-lg bg-[#F3F4F6] hover:bg-[#E9ECEF] text-[#52525B] flex items-center justify-center transition-colors duration-200 cursor-pointer border-none shrink-0"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="min-h-0 overflow-y-auto px-5 sm:px-8 pt-2 pb-5">
-            <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--blue-bg)] p-4">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--blue)] text-white">
-                <Smartphone size={17} />
-              </span>
-              <p className="text-sm leading-relaxed text-[var(--text-sub)]">
-                {t('booking.appPromptDesc')}
-              </p>
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--blue-tint)] via-white to-white p-5 space-y-3.5">
-              {perks.map((perk, i) => (
-                <div key={i} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--blue)] text-white">
-                    <Check size={14} strokeWidth={3} />
-                  </span>
-                  <p className="text-sm font-medium leading-relaxed text-[var(--text)]">{perk}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="shrink-0 border-t border-[var(--border)] bg-white px-5 sm:px-8 py-4">
-            <PlayStoreButton
-              size="lg"
-              variant="dark"
-              label={t('onboarding.downloadAppCta')}
-              className="w-full"
-            />
-            <button
-              type="button"
-              onClick={dismissAppPrompt}
-              className="mt-3 w-full h-11 rounded-full border border-[var(--border)] bg-white text-sm font-semibold text-[var(--text)] hover:border-[var(--blue)] hover:text-[var(--blue)] transition-colors cursor-pointer"
-            >
-              {t('onboarding.continueOnWeb')}
-            </button>
-          </div>
-        </div>
-      </ModalFrame>
-    );
-  };
-
   const renderCityPickerModal = () => {
     const field = cityPickerField;
     const query = citySearch.trim().toLowerCase();
@@ -2050,7 +1934,6 @@ export default function BookingWizard() {
         onToggleFreeTicket={() => setUseFreeTicket(v => !v)}
       />
 
-      {renderAppPromptModal()}
       {renderCityPickerModal()}
       {renderAgencyModal()}
       {renderDateModal()}
