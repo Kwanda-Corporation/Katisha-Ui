@@ -1374,25 +1374,25 @@ export default function BookingWizard() {
               {errors.seats && <FieldError message={errors.seats} />}
             </div>
 
-            {fareTotal > 0 && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-[var(--text-sub)]">Total</span>
-                  <span className="text-lg font-semibold text-[var(--text)] tabular-nums">{onlineTotal.toLocaleString()} RWF</span>
-                </div>
-                {onlineDiscount > 0 ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-[var(--text-sub)]">Total to pay</span>
+                <span className="text-lg font-semibold text-[var(--text)] tabular-nums">{onlineTotal.toLocaleString()} RWF</span>
+              </div>
+              {onlineDiscount > 0 ? (
+                <div className="mt-2 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-[var(--text-muted)] line-through tabular-nums">{onlineTotalBeforeDiscount.toLocaleString()} RWF</span>
                     <span className="text-[11px] font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
-                      Group discount: -{onlineDiscount.toLocaleString()} RWF
+                      Group discount (5%): -{onlineDiscount.toLocaleString()} RWF
                     </span>
-                    <span className="text-[11px] text-green-700">You save 5% for booking {form.seats} tickets</span>
                   </div>
-                ) : form.seats <= 2 ? (
-                  <p className="mt-2 text-[11px] text-[var(--text-muted)]">Book 3+ tickets to get a 5% group discount.</p>
-                ) : null}
-              </div>
-            )}
+                  <p className="text-[11px] text-green-700">Discount applied for booking more than 2 tickets ({form.seats} seats).</p>
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-[var(--text-muted)]">Book more than 2 tickets (3+ seats) to get a 5% discount.</p>
+              )}
+            </div>
           </div>
         );
 
