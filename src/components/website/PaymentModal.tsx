@@ -299,10 +299,14 @@ function PaymentMethodSidebar({
   selected,
   onSelect,
   total,
+  discount = 0,
+  totalBeforeDiscount = 0,
 }: {
   selected: PaymentMethodId;
   onSelect: (id: PaymentMethodId) => void;
   total: number;
+  discount?: number;
+  totalBeforeDiscount?: number;
 }) {
   const { t } = useTranslation();
   const methods = usePaymentMethods();
@@ -510,7 +514,7 @@ export default function PaymentModal({
         </button>
 
         {/* Sidebar (desktop) */}
-        <PaymentMethodSidebar selected={selectedMethod} onSelect={handleSelect} total={total} />
+        <PaymentMethodSidebar selected={selectedMethod} onSelect={handleSelect} total={total} discount={discount} totalBeforeDiscount={totalBeforeDiscount} />
 
         {/* Mobile payment-method icons row */}
         <PaymentMethodIconsRow selected={selectedMethod} onSelect={handleSelect} />
