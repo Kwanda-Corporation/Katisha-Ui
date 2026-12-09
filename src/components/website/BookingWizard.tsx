@@ -280,7 +280,7 @@ export default function BookingWizard() {
   const [showSeatsModal, setShowSeatsModal] = useState(false);
 
   useEffect(() => {
-    if (step === 1 && typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+    if (step === 1) {
       setShowSeatsModal(true);
     }
   }, [step]);
@@ -1645,13 +1645,20 @@ export default function BookingWizard() {
   };
 
   const renderSeatsModal = () => {
+    const confirmSeats = () => {
+      setShowSeatsModal(false);
+      setErrors(prev => ({ ...prev, seats: '' }));
+      setStep(2);
+    };
+
     return (
       <ModalFrame
         open={showSeatsModal}
         onClose={() => setShowSeatsModal(false)}
         labelledBy="seats-modal-title"
-        maxWidth={520}
+        maxWidth={640}
         sheet
+        height={MODAL_VIEWPORT_HEIGHT}
       >
         <div className="flex flex-col min-h-0 flex-1">
           <div className="flex items-start justify-between gap-3 px-5 sm:px-8 pt-4 sm:pt-8 pb-2 shrink-0">
@@ -1720,10 +1727,10 @@ export default function BookingWizard() {
 
             <button
               type="button"
-              onClick={() => setShowSeatsModal(false)}
+              onClick={confirmSeats}
               className="mt-5 w-full h-11 rounded-lg bg-[var(--blue)] text-white font-semibold hover:bg-[var(--blue-dark)] transition-colors"
             >
-              Done
+              Continue
             </button>
           </div>
         </div>
