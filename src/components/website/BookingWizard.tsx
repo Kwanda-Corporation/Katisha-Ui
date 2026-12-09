@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bus, MapPin, Calendar, ArrowRight, ArrowLeft, Check, Smartphone,
   Loader, Minus, Plus, Clock, Info, AlertCircle, X, ChevronDown, Search, Lock, Star, Route,
-  Tag, Crown
+  Tag, Crown, Users
 } from 'lucide-react';
 import { api, resolveImageUrl } from '../../api';
 import { AgencyRating, AmenityChips } from './AgencyDetails';
@@ -277,6 +277,7 @@ export default function BookingWizard() {
   const [showDateModal, setShowDateModal] = useState(false);
   const [showTimeModal, setShowTimeModal] = useState(false);
   const [showAgencyModal, setShowAgencyModal] = useState(false);
+  const [showSeatsModal, setShowSeatsModal] = useState(false);
   const [agencySearch, setAgencySearch] = useState('');
   const [useExtraContactPhone, setUseExtraContactPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -1354,25 +1355,14 @@ export default function BookingWizard() {
       case 1:
         return (
           <div className="flex flex-col gap-5">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <label className="text-sm sm:text-base font-medium uppercase tracking-[0.12em] text-[var(--text-sub)]">{t('booking.numSeats')}</label>
-              </div>
-              <div className="flex items-center gap-3">
-                <motion.button whileTap={{ scale: 0.9 }} onClick={() => setForm(f => ({ ...f, seats: Math.max(1, f.seats - 1) }))}
-                  className="w-11 h-11 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
-                >
-                  <Minus size={18} />
-                </motion.button>
-                <motion.span key={form.seats} initial={{ scale: 1.2 }} animate={{ scale: 1 }} className="text-4xl font-semibold text-[var(--text)] w-16 text-center tabular-nums">{form.seats}</motion.span>
-                <motion.button whileTap={{ scale: 0.9 }} onClick={() => setForm(f => ({ ...f, seats: Math.min(10, f.seats + 1) }))}
-                  className="w-11 h-11 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
-                >
-                  <Plus size={18} />
-                </motion.button>
-              </div>
-              {errors.seats && <FieldError message={errors.seats} />}
-            </div>
+            {renderSelectField({
+              label: t('booking.numSeats'),
+              placeholder: t('booking.numSeats'),
+              value: `${form.seats} ${form.seats === 1 ? 'seat' : 'seats'}`,
+              icon: Users,
+              onOpen: () => setShowSeatsModal(true),
+              error: errors.seats,
+            })}
 
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
               <div className="flex items-center justify-between gap-3">
@@ -1642,6 +1632,93 @@ export default function BookingWizard() {
               })()}
             </div>
           </div>
+          </div>
+        </div>
+      </ModalFrame>
+    );
+  };
+
+  const renderSeatsModal = () => {
+    return (
+      <ModalFrame
+        open={showSeatsModal}
+        onClose={() => setShowSeatsModal(false)}
+        labelledBy="seats-modal-title"
+        maxWidth={520}
+        sheet
+      >
+        <div className="flex flex-col min-h-0 flex-1">
+          <div className="flex items-start justify-between gap-3 px-5 sm:px-8 pt-4 sm:pt-8 pb-2 shrink-0">
+            <div className="min-w-0">
+              <h2 id="seats-modal-title" className="text-lg font-bold text-[var(--text)]">
+                {t('booking.numSeats')}
+              </h2>
+              <p className="text-sm sm:text-[13px] text-[var(--text-sub)] mt-0.5">
+                Select how many tickets you want to book.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSeatsModal(false)}
+              aria-label="Close"
+              className="w-9 h-9 rounded-lg bg-[#F3F4F6] hover:bg-[#E9ECEF] text-[#52525B] flex items-center justify-center transition-colors duration-200 cursor-pointer border-none shrink-0"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="px-5 sm:px-8 pb-6">
+            <div className="flex items-center justify-center gap-4 py-4">
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setForm(f => ({ ...f, seats: Math.max(1, f.seats - 1) }))}
+                className="w-12 h-12 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
+              >
+                <Minus size={18} />
+              </motion.button>
+              <motion.span key={form.seats} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className="text-5xl font-semibold text-[var(--text)] w-20 text-center tabular-nums">
+                {form.seats}
+              </motion.span>
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setForm(f => ({ ...f, seats: Math.min(10, f.seats + 1) }))}
+                className="w-12 h-12 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
+              >
+                <Plus size={18} />
+              </motion.button>
+            </div>
+
+            <p className="text-center text-sm text-[var(--text-sub)] mb-4">
+              {form.seats} {form.seats === 1 ? 'seat' : 'seats'}
+            </p>
+
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-[var(--text-sub)]">Total to pay</span>
+                <span className="text-lg font-semibold text-[var(--text)] tabular-nums">{onlineTotal.toLocaleString()} RWF</span>
+              </div>
+              {onlineDiscount > 0 ? (
+                <div className="mt-2 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[var(--text-muted)] line-through tabular-nums">{onlineTotalBeforeDiscount.toLocaleString()} RWF</span>
+                    <span className="text-[11px] font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
+                      Group discount (5%): -{onlineDiscount.toLocaleString()} RWF
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-green-700">Discount applied for booking more than 2 tickets ({form.seats} seats). You save {onlineDiscount.toLocaleString()} RWF.</p>
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-[var(--text-muted)]">Book more than 2 tickets (3+ seats) to get a 5% discount.</p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowSeatsModal(false)}
+              className="mt-5 w-full h-11 rounded-lg bg-[var(--blue)] text-white font-semibold hover:bg-[var(--blue-dark)] transition-colors"
+            >
+              Done
+            </button>
           </div>
         </div>
       </ModalFrame>
@@ -1965,6 +2042,7 @@ export default function BookingWizard() {
       {renderAgencyModal()}
       {renderDateModal()}
       {renderTimeModal()}
+      {renderSeatsModal()}
     </div>
   );
 }
