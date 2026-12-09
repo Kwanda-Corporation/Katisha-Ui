@@ -352,7 +352,16 @@ function PaymentMethodSidebar({
       </div>
       <div className="rounded-sm  px-3.5 py-3 mt-20">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-0.5">{t('booking.total')}</p>
+        {discount > 0 && totalBeforeDiscount > 0 && (
+          <div className="flex items-center gap-2 mb-0.5">
+            <span className="text-xs text-zinc-400 line-through tabular-nums">{totalBeforeDiscount.toLocaleString()} {currency}</span>
+            <span className="text-[11px] font-semibold text-green-700 bg-green-50 px-1.5 py-0.5 rounded">Group discount</span>
+          </div>
+        )}
         <p className="text-lg font-extrabold text-zinc-900 tabular-nums">{(total ?? 0).toLocaleString()} <span className=" font-extrabold uppercase tracking-wider text-green-600">{currency}</span> </p>
+        {discount > 0 && (
+          <p className="text-[11px] text-green-700 mt-0.5 tabular-nums">You save {discount.toLocaleString()} {currency}</p>
+        )}
       </div>
     </div>
   );
@@ -380,6 +389,10 @@ export interface PaymentModalProps {
   paymentMethod?: PaymentMethodId;
   onPaymentMethodChange?: (id: PaymentMethodId) => void;
   total: number;
+  /** Group discount applied (RWF). Shown when > 0. */
+  discount?: number;
+  /** Total before discount, for display. */
+  totalBeforeDiscount?: number;
   /** Trip origin, accepted for API compatibility. */
   origin?: string;
   /** Trip destination, accepted for API compatibility. */
@@ -415,6 +428,8 @@ export default function PaymentModal({
   paymentMethod,
   onPaymentMethodChange,
   total,
+  discount = 0,
+  totalBeforeDiscount = 0,
   submitting = false,
   onSubmit,
   submitError,

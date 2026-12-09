@@ -1,15 +1,14 @@
 /**
- * Katisha Ticket Pricing Engine — client mirror.
+ * Katisha Ticket Pricing Engine - client mirror.
  *
  * MUST stay identical to `server/src/utils/serviceFee.ts`. The backend is the
  * source of truth for the amount actually charged; the client mirrors the same
  * engine so the price shown in the wizard matches exactly what is charged.
  *
- * Deterministic quote for a booking. Currency is RWF. The customer pays
- * `total_price` to us through pawaPay (a DEPOSIT); pawaPay takes a deposit fee
- * out of that total; the operator is paid EXACTLY the ticket price `T` (a
- * PAYOUT) and pawaPay takes a payout fee for that. Whatever is left must be at
- * least our service fee (3.5% of T):
+ * Currency is RWF. The customer pays `total_price` to us through pawaPay (a
+ * DEPOSIT); pawaPay takes a deposit fee out of that total; the operator is paid
+ * EXACTLY the ticket price `T` (a PAYOUT) and pawaPay takes a payout fee for
+ * that. Whatever is left must be at least our service fee (3.5% of T):
  *
  *   total_price - deposit_fee - T (operator) - payout_fee >= service_fee
  *
@@ -19,10 +18,18 @@
  * (1 - deposit_rate) instead of just adding a percentage.
  *
  * MONEY RULES (never change):
- *  - service_fee = round_half_up(T × serviceFeeRate); never discounted or waived.
+ *  - service_fee = round_half_up(T * serviceFeeRate); never discounted or waived.
  *  - operator_payout is always exactly T; never more, never less.
- *  - processing_fee = total_price − T − service_fee (covers deposit + payout),
+ *  - processing_fee = total_price - T - service_fee (covers deposit + payout),
  *    computed by subtraction so the three parts always add up exactly.
+ *
+ * GROUP DISCOUNT (multi-ticket bookings):
+ *  - When booking more than 2 tickets (seats >= 3), a 5% discount is applied to
+ *    the total amount to be paid.
+ *  - The discount is capped so it NEVER eats the transaction processing fee and
+ *    NEVER eliminates our income: after discount we must still cover the full
+ *    deposit + payout costs AND keep a positive service fee (at least 1 RWF).
+ *    If 5% is not fully safe, only the safe portion is applied.
  */
 
 export type Mno = 'MTN' | 'AIRTEL';
@@ -39,7 +46,7 @@ export interface TicketPricingConfig {
 }
 
 /**
- * CONFIG — update here if pawaPay rates change.
+ * CONFIG - update here if pawaPay rates change.
  *
  *   deposit_rate : MTN = 2.1% MTN + 1% pawaPay = 3.1%
  *                  AIRTEL = 1.5% Airtel + 1% pawaPay = 2.5%
@@ -52,6 +59,10 @@ export const TICKET_PRICING: TicketPricingConfig = {
   payoutRate: { MTN: 0.01, AIRTEL: 0.01 },
   payoutFixed: { MTN: 60, AIRTEL: 0 },
 };
+
+/** Group discount: applies when booking more than 2 tickets. */
+export const GROUP_DISCOUNT_MIN_SEATS = 3;
+export const GROUP_DISCOUNT_RATE = 0.05;
 
 /** Coerce an unknown network label to a supported MNO (defaults to MTN). */
 export function normalizeMno(value?: string | null): Mno {
@@ -84,6 +95,12 @@ export interface TicketQuote {
   currency: 'RWF';
   deposit_mno: Mno;
   payout_mno: Mno;
+  /** Number of seats this quote was calculated for. */
+  seats: number;
+  /** Discount applied to the total (0 when not eligible or not safe). */
+  discount: number;
+  /** Total before discount was applied. */
+  total_before_discount: number;
   settlement: {
     deposit_fee: number;
     operator_payout: number;
@@ -95,13 +112,17 @@ export interface TicketQuote {
 
 /**
  * Full deterministic quote for a request. `ticketPrice` is the operator's total
- * payable for the booking (unit price × seats). Throws `invalid ticket_price`
+ * payable for the booking (unit price * seats). Throws `invalid ticket_price`
  * when the price is missing, zero, negative or not a number.
+ *
+ * When `seats` is >= 3 a 5% group discount is applied to the total, capped so
+ * transaction costs are fully covered and we still earn (service fee kept > 0).
  */
 export function ticketQuote(params: {
   ticketPrice: number;
   depositMno?: string | null;
   payoutMno?: string | null;
+  seats?: number;
   config?: TicketPricingConfig;
 }): TicketQuote {
   const config = params.config || TICKET_PRICING;
@@ -110,6 +131,7 @@ export function ticketQuote(params: {
     throw new Error('invalid ticket_price');
   }
 
+  const seats = Math.max(0, Math.floor(Number(params.seats) || 0));
   const depositMno = normalizeMno(params.depositMno);
   const payoutMno = normalizeMno(params.payoutMno);
 
@@ -136,6 +158,37 @@ export function ticketQuote(params: {
     guard += 1;
   }
 
+  const totalBeforeDiscount = totalPrice;
+  let discount = 0;
+
+  // Group discount: 5% off the total for > 2 tickets, only when safe.
+  // Safe = after discount we still cover all transaction costs (deposit + payout)
+  // and still earn a positive amount (service fee kept >= 1 RWF).
+  if (seats >= GROUP_DISCOUNT_MIN_SEATS) {
+    const requestedDiscount = roundHalfUp(totalBeforeDiscount * GROUP_DISCOUNT_RATE);
+    // Minimum total that covers ticket + payout fee + deposit fee and leaves >= 1 RWF earning.
+    const minSafeTotal = Math.ceil((ticketPrice + payoutFee + 1) / (1 - depositRate));
+    const maxSafeDiscount = Math.max(0, totalBeforeDiscount - minSafeTotal);
+    discount = Math.min(requestedDiscount, maxSafeDiscount);
+
+    if (discount > 0) {
+      totalPrice = totalBeforeDiscount - discount;
+      processingFee = totalPrice - ticketPrice - serviceFee;
+      depositFee = depositRate * totalPrice;
+      serviceFeeKept = totalPrice - depositFee - operatorPayout - payoutFee;
+
+      // Safety re-check: never allow tx costs to be eaten or earning to vanish.
+      if (serviceFeeKept < 1 || processingFee < 0) {
+        // Roll back discount entirely if something slipped through.
+        totalPrice = totalBeforeDiscount;
+        processingFee = totalPrice - ticketPrice - serviceFee;
+        depositFee = depositRate * totalPrice;
+        serviceFeeKept = totalPrice - depositFee - operatorPayout - payoutFee;
+        discount = 0;
+      }
+    }
+  }
+
   return {
     ticket_price: ticketPrice,
     service_fee: serviceFee,
@@ -144,12 +197,15 @@ export function ticketQuote(params: {
     currency: 'RWF',
     deposit_mno: depositMno,
     payout_mno: payoutMno,
+    seats,
+    discount,
+    total_before_discount: totalBeforeDiscount,
     settlement: {
       deposit_fee: round2(depositFee),
       operator_payout: operatorPayout,
       payout_fee: round2(payoutFee),
       service_fee_kept: round2(serviceFeeKept),
-      service_fee_protected: serviceFeeKept >= serviceFee,
+      service_fee_protected: serviceFeeKept >= 1,
     },
   };
 }

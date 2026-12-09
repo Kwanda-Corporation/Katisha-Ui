@@ -466,14 +466,19 @@ export default function BookingWizard() {
     return formatDateStr(d);
   };
 
-  // Deterministic quote — mirrors the backend engine exactly. Service fee is
-  // always 7% of the ticket value; the processing fee covers both the pawaPay
+  // Deterministic quote - mirrors the backend engine exactly. Service fee is
+  // 3.5% of the ticket value; the processing fee covers both the pawaPay
   // deposit and payout fees and never eats into the service fee.
+  // Group discount: 5% off total for > 2 tickets, only when tx costs + income stay safe.
   const depositMno = mnoFromPaymentMethod(form.paymentMethod || 'mom');
   let onlineTotal = 0;
+  let onlineDiscount = 0;
+  let onlineTotalBeforeDiscount = 0;
   if (fareTotal > 0) {
-    const quote = ticketQuote({ ticketPrice: fareTotal, depositMno, payoutMno: 'MTN' });
+    const quote = ticketQuote({ ticketPrice: fareTotal, depositMno, payoutMno: 'MTN', seats: form.seats });
     onlineTotal = quote.total_price;
+    onlineDiscount = quote.discount;
+    onlineTotalBeforeDiscount = quote.total_before_discount;
   }
 
   // Per-seat "everything included" price that matches the payment screen total
@@ -483,7 +488,7 @@ export default function BookingWizard() {
     const seats = Math.max(1, form.seats);
     const fare = price * seats;
     if (fare <= 0) return 0;
-    const quote = ticketQuote({ ticketPrice: fare, depositMno, payoutMno: 'MTN' });
+    const quote = ticketQuote({ ticketPrice: fare, depositMno, payoutMno: 'MTN', seats });
     return Math.round(quote.total_price / seats);
   };
   const phoneDisplay = phoneInput;
@@ -1923,6 +1928,8 @@ export default function BookingWizard() {
         }}
         contactPhoneError={errors.contactPhone}
         total={onlineTotal}
+        discount={onlineDiscount}
+        totalBeforeDiscount={onlineTotalBeforeDiscount}
         origin={form.origin}
         destination={form.destination}
         via={form.via}
