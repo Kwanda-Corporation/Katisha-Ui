@@ -278,6 +278,12 @@ export default function BookingWizard() {
   const [showTimeModal, setShowTimeModal] = useState(false);
   const [showAgencyModal, setShowAgencyModal] = useState(false);
   const [showSeatsModal, setShowSeatsModal] = useState(false);
+
+  useEffect(() => {
+    if (step === 1 && typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) {
+      setShowSeatsModal(true);
+    }
+  }, [step]);
   const [agencySearch, setAgencySearch] = useState('');
   const [useExtraContactPhone, setUseExtraContactPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
