@@ -6,7 +6,7 @@ import {
 import {
   DollarSign, Ticket, Route, Users, Building2,
   Download, RefreshCw, Clock, Wallet,
-  Smartphone, Globe, Star, X, CheckCircle2, Loader2, Eye,
+  Smartphone, Globe, Star, X, CheckCircle2, Loader2, Eye, Banknote,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -430,15 +430,18 @@ export default function SystemDashboard() {
   const paymentChannelBadge = (b: any) => {
     if (!b.paymentChannel) return <span className="text-xs text-[var(--studio-text-muted)]">—</span>
     const isMomo = b.paymentChannel === 'momo_merchant'
+    const isCash = b.paymentChannel === 'cash_at_station'
     return (
       <span
         className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${
-          isMomo ? 'bg-[var(--tone-warning-fill)] text-[var(--tone-warning-ink)]' : 'bg-[var(--tone-info-fill)] text-[var(--tone-info-ink)]'
+          isMomo ? 'bg-[var(--tone-warning-fill)] text-[var(--tone-warning-ink)]'
+            : isCash ? 'bg-[var(--tone-success-fill)] text-[var(--tone-success-ink)]'
+            : 'bg-[var(--tone-info-fill)] text-[var(--tone-info-ink)]'
         }`}
-        title={isMomo ? t('dashboard.ops.momoChannelTitle') : t('dashboard.ops.onlineChannelTitle')}
+        title={isMomo ? t('dashboard.ops.momoChannelTitle') : isCash ? t('dashboard.ops.cashChannelTitle', { defaultValue: 'Cash on arrival at the bus station' }) : t('dashboard.ops.onlineChannelTitle')}
       >
-        {isMomo ? <Smartphone size={11} aria-hidden="true" /> : <Globe size={11} aria-hidden="true" />}
-        {isMomo ? t('dashboard.ops.momoChannel') : t('dashboard.ops.onlineChannel')}
+        {isMomo ? <Smartphone size={11} aria-hidden="true" /> : isCash ? <Banknote size={11} aria-hidden="true" /> : <Globe size={11} aria-hidden="true" />}
+        {isMomo ? t('dashboard.ops.momoChannel') : isCash ? t('dashboard.ops.cashChannel', { defaultValue: 'Cash at station' }) : t('dashboard.ops.onlineChannel')}
       </span>
     )
   }

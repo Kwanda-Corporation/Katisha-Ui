@@ -59,6 +59,11 @@ export default function TicketView() {
     return resolveImageUrl(url) || url;
   };
 
+  const isCashBooking =
+    ticketData?.booking?.paymentChannel === 'cash_at_station' ||
+    ticketData?.booking?.paymentMethod === 'cash';
+  const receiptUrl = imageSrc(ticketData?.receiptImage || ticketData?.booking?.receiptImage);
+
   const downloadTicketImage = (url: string | undefined, kind: 'ticket' | 'photo') => {
     const src = imageSrc(url);
     if (!src || !ticketData?.booking) return;
@@ -122,8 +127,32 @@ export default function TicketView() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
+            {/* Pay-on-arrival bookings show only the receipt, never the ticket. */}
+            {isCashBooking && receiptUrl && (
+              <div className="rounded-lg overflow-hidden border border-[var(--border)] bg-white mb-4">
+                <img
+                  src={receiptUrl}
+                  alt={`Receipt ${ticketData.booking.referenceCode}`}
+                  className="w-full h-auto"
+                />
+                <div className="p-3 border-t border-[var(--border)] flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await downloadImage(receiptUrl, `receipt-${ticketData.booking.referenceCode || 'receipt'}.png`);
+                      navigate('/my-bookings');
+                    }}
+                    className="h-9 px-4 rounded-lg bg-[var(--green-cta)] hover:bg-[var(--green-cta-hover)] text-[var(--green-ink)] text-xs font-semibold flex items-center gap-2 cursor-pointer border-none transition-colors"
+                  >
+                    <Download size={14} />
+                    {t('booking.downloadReceipt', { defaultValue: 'Download Receipt' })}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Ticket Image */}
-            {ticketData.ticket?.imageUrl && (
+            {!isCashBooking && ticketData.ticket?.imageUrl && (
               <div className="rounded-lg overflow-hidden border border-[var(--border)] bg-white mb-4">
                 <img
                   src={imageSrc(ticketData.ticket.imageUrl)}
@@ -144,7 +173,7 @@ export default function TicketView() {
             )}
 
             {/* Photo of the physical ticket, uploaded by the agent */}
-            {ticketData.booking.ticketProofImage && (
+            {!isCashBooking && ticketData.booking.ticketProofImage && (
               <div className="rounded-lg border border-[var(--border)] bg-white p-4 mb-4">
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>

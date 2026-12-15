@@ -35,6 +35,7 @@ export default function MyBookings() {
   const [ticketModalBooking, setTicketModalBooking] = useState<any>(null);
   const [ticketImageUrl, setTicketImageUrl] = useState<string | null>(null);
   const [ticketProofUrl, setTicketProofUrl] = useState<string | null>(null);
+  const [ticketReceiptUrl, setTicketReceiptUrl] = useState<string | null>(null);
   const [ticketView, setTicketView] = useState<'eticket' | 'photo'>('eticket');
   const [ticketLoading, setTicketLoading] = useState(false);
   const [ticketError, setTicketError] = useState('');
@@ -56,6 +57,7 @@ export default function MyBookings() {
     setTicketModalBooking(null);
     setTicketImageUrl(null);
     setTicketProofUrl(null);
+    setTicketReceiptUrl(null);
     setTicketView('eticket');
   };
 
@@ -143,6 +145,7 @@ export default function MyBookings() {
     setTicketError('');
     setTicketImageUrl(null);
     setTicketProofUrl(null);
+    setTicketReceiptUrl(null);
     setTicketView('eticket');
     try {
       const res = await api.viewTicket(booking._id);
@@ -150,10 +153,12 @@ export default function MyBookings() {
       const eTicketUrl = resolveImageUrl(data?.ticket?.imageUrl);
       // The photo uploaded by the agent when the physical ticket was issued.
       const proofUrl = resolveImageUrl(data?.booking?.ticketProofImage);
+      const rawReceipt = data?.receiptImage || data?.booking?.receiptImage || booking.receiptImage;
       setTicketImageUrl(eTicketUrl || null);
       setTicketProofUrl(proofUrl || null);
+      setTicketReceiptUrl(rawReceipt ? (resolveImageUrl(rawReceipt) || null) : null);
       setTicketView(eTicketUrl ? 'eticket' : proofUrl ? 'photo' : 'eticket');
-      if (!eTicketUrl && !proofUrl) {
+      if (!eTicketUrl && !proofUrl && !rawReceipt) {
         setTicketError('Ticket image not available');
       }
       if (eTicketUrl) {
@@ -165,6 +170,8 @@ export default function MyBookings() {
       const cachedUrl = cached?.ticketImageBlob
         ? URL.createObjectURL(cached.ticketImageBlob)
         : cached?.ticketImageUrl;
+      const cachedReceipt = cached?.bookingData?.receiptImage || booking.receiptImage;
+      setTicketReceiptUrl(cachedReceipt ? (resolveImageUrl(cachedReceipt) || null) : null);
       if (cachedUrl) {
         setTicketImageUrl(cachedUrl);
         setTicketView('eticket');
@@ -208,6 +215,20 @@ export default function MyBookings() {
     setTicketView('eticket');
   }, [ticketView, ticketProofUrl, ticketImageUrl, ticketModalBooking]);
 
+  const downloadReceipt = useCallback(async () => {
+    const booking = ticketModalBooking;
+    const url =
+      ticketReceiptUrl ||
+      (booking?.receiptImage ? resolveImageUrl(booking.receiptImage) : null);
+    if (!url || !booking) return;
+    try {
+      await downloadImage(url, `receipt-${booking.referenceCode || 'receipt'}.png`);
+    } finally {
+      // After downloading the receipt, automatically return to the My Trips list.
+      closeTicketModal();
+    }
+  }, [ticketReceiptUrl, ticketModalBooking]);
+
   // Real-time updates
   useEffect(() => {
     if (!socket) return;
@@ -249,10 +270,16 @@ export default function MyBookings() {
 
   const { today: todayBookings, upcoming: upcomingBookings } = splitBookings();
   const activeTicketImageUrl = ticketView === 'photo' ? ticketProofUrl : ticketImageUrl;
+  const isCashBooking =
+    ticketModalBooking?.paymentChannel === 'cash_at_station' ||
+    ticketModalBooking?.paymentMethod === 'cash';
 
   const TicketCard = ({ booking, index, isToday }: { booking: any; index: number; isToday?: boolean }) => {
     const isMerchantPending = booking.paymentChannel === 'momo_merchant' && booking.paymentStatus === 'processing';
-    const displayImage = booking.ticketProofImage || booking.ticketImage || booking.merchantReceiptImage;
+    const isPayOnArrival = booking.paymentChannel === 'cash_at_station';
+    const displayImage = isPayOnArrival
+      ? booking.receiptImage
+      : (booking.ticketProofImage || booking.ticketImage || booking.merchantReceiptImage);
     return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -266,7 +293,7 @@ export default function MyBookings() {
         {displayImage ? (
           <img
             src={resolveImageUrl(displayImage)}
-            alt={`Ticket ${booking.referenceCode}`}
+            alt={isPayOnArrival ? `Receipt ${booking.referenceCode}` : `Ticket ${booking.referenceCode}`}
             className="w-full h-auto object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-[1.02]"
             loading="lazy"
           />
@@ -288,7 +315,7 @@ export default function MyBookings() {
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 rounded-lg">
           <div className="bg-white/90 rounded-lg px-3 py-1.5 flex items-center gap-2">
             <Eye size={14} className="text-[var(--blue)]" />
-            <span className="text-xs font-semibold text-zinc-700">{isMerchantPending ? (t('booking.viewReceipt') || 'View Receipt') : (t('booking.viewTicket') || 'View Ticket')}</span>
+            <span className="text-xs font-semibold text-zinc-700">{(isMerchantPending || isPayOnArrival) ? (t('booking.viewReceipt') || 'View Receipt') : (t('booking.viewTicket') || 'View Ticket')}</span>
           </div>
         </div>
       </div>
@@ -489,10 +516,10 @@ export default function MyBookings() {
                     {t('common.retry') || 'Try Again'}
                   </button>
                 </div>
-              ) : activeTicketImageUrl ? (
+              ) : (isCashBooking ? ticketReceiptUrl : activeTicketImageUrl) ? (
                 <div className="flex flex-col lg:flex-row lg:items-center gap-5 lg:gap-8 w-full">
                   <div className="flex flex-col items-center gap-4 lg:flex-1 lg:min-w-0">
-                    {ticketImageUrl && ticketProofUrl && (
+                    {!isCashBooking && ticketImageUrl && ticketProofUrl && (
                       <div className="flex gap-2 p-1 rounded-lg bg-white/10">
                         <button
                           type="button"
@@ -515,26 +542,39 @@ export default function MyBookings() {
                       </div>
                     )}
                     <img
-                      src={activeTicketImageUrl}
-                      alt={`Ticket ${ticketModalBooking.referenceCode}`}
+                      src={isCashBooking ? ticketReceiptUrl! : activeTicketImageUrl!}
+                      alt={isCashBooking ? `Receipt ${ticketModalBooking.referenceCode}` : `Ticket ${ticketModalBooking.referenceCode}`}
                       className="w-auto h-auto max-w-full max-h-[76vh] rounded-lg"
                     />
                     <p className="text-white/90 text-sm font-semibold text-center">
-                      {ticketView === 'photo'
+                      {isCashBooking
+                        ? t('booking.cashAtStationConfirmation', { defaultValue: 'Your seat is reserved. Pay in cash at the bus station before departure.' })
+                        : ticketView === 'photo'
                         ? (t('booking.ticketPhotoHelp') || 'Photo of your ticket taken by the agent.')
                         : (t('booking.ticketHelp') || 'If you have any problem with your ticket, please contact us on +250 793 216 191.')}
                     </p>
                   </div>
-                  <div className="flex w-full lg:w-auto lg:shrink-0 lg:items-center">
-                    <button
-                      onClick={downloadTicket}
-                      className="w-full lg:w-auto h-14 lg:h-16 px-8 lg:px-10 rounded-lg bg-[var(--blue)] hover:bg-[var(--blue-dark)] text-white text-base lg:text-lg font-semibold cursor-pointer border-none flex items-center justify-center gap-2.5 transition-colors shadow-lg"
-                    >
-                      <Download size={24} />
-                      {ticketView === 'photo'
-                        ? (t('booking.downloadPhoto') || 'Download Photo')
-                        : (t('booking.downloadTicket') || 'Download Ticket')}
-                    </button>
+                  <div className="flex flex-col sm:flex-row lg:flex-col w-full lg:w-auto lg:shrink-0 gap-3">
+                    {ticketReceiptUrl && (
+                      <button
+                        onClick={downloadReceipt}
+                        className="w-full lg:w-auto h-14 lg:h-16 px-8 lg:px-10 rounded-lg bg-[var(--green-cta)] hover:bg-[var(--green-cta-hover)] active:bg-[var(--green-cta-active)] text-[var(--green-ink)] text-base lg:text-lg font-semibold cursor-pointer border-none flex items-center justify-center gap-2.5 transition-colors shadow-lg"
+                      >
+                        <Download size={24} />
+                        {t('booking.downloadReceipt', { defaultValue: 'Download Receipt' })}
+                      </button>
+                    )}
+                    {!isCashBooking && (
+                      <button
+                        onClick={downloadTicket}
+                        className="w-full lg:w-auto h-14 lg:h-16 px-8 lg:px-10 rounded-lg bg-[var(--blue)] hover:bg-[var(--blue-dark)] text-white text-base lg:text-lg font-semibold cursor-pointer border-none flex items-center justify-center gap-2.5 transition-colors shadow-lg"
+                      >
+                        <Download size={24} />
+                        {ticketView === 'photo'
+                          ? (t('booking.downloadPhoto') || 'Download Photo')
+                          : (t('booking.downloadTicket') || 'Download Ticket')}
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : null}

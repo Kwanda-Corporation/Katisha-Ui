@@ -64,6 +64,9 @@ export const TICKET_PRICING: TicketPricingConfig = {
 export const GROUP_DISCOUNT_MIN_SEATS = 3;
 export const GROUP_DISCOUNT_RATE = 0.05;
 
+/** Extra fee (RWF) added when a seat is reserved and paid in cash at the station. */
+export const CASH_RESERVATION_FEE = 1000;
+
 /** Coerce an unknown network label to a supported MNO (defaults to MTN). */
 export function normalizeMno(value?: string | null): Mno {
   return String(value || '').trim().toUpperCase() === 'AIRTEL' ? 'AIRTEL' : 'MTN';

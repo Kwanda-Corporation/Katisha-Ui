@@ -447,7 +447,6 @@
     "paymentTitle": "Malipo",
     "paymentSubtitle": "Kamilisha uwekaji wako kwa usalama kwa kutumia mojawapo ya njia za malipo zilizopo.",
     "choosePaymentMethod": "Chagua njia ya kulipa",
-    "paymentMethod": "Njia ya malipo",
     "paymentMethodAuto": "Inatambuliwa kiotomatiki kutokana na nambari yako",
     "passengers": "Abiria",
     "cancel": "Ghairi",
@@ -477,7 +476,7 @@
     "dialUssd": "Piga Sasa",
     "dialAndConfirm": "Piga na Thibitisha",
     "desktopFallback": "Tumia simu yako kupiga msimbo ulio hapo juu, kisha uthibitishe hapa chini.",
-    "confirmBooking": "Thibitisha Akiba",
+    "confirmBooking": "Thibitisha nafasi",
     "paymentProcessing": "Usindikaji wa Malipo",
     "merchantCodeProcessingMsg": "Akiba yako imeundwa na tunasubiri uthibitisho wa malipo. Tutauthibitisha malipo yako na kukutumia tiketi yako mara imekaguliwa.",
     "bookingReceipt": "Risi ya Akiba",
@@ -506,7 +505,12 @@
     "paymentFailedEyebrow": "Malipo yamkataa",
     "paymentConfirmedEyebrow": "Malipo yamekuthibitishwa",
     "openingTicket": "Kufungua tikiti yako",
-    "onPromotion": "Kwenye ofa"
+    "onPromotion": "Kwenye ofa",
+    "payCashAtStation": "Lipa pesa taslimu kituoni",
+    "payCashAtStationDesc": "Weka nafasi sasa na lipa pesa taslimu unapofika. Hakuna malipo mtandaoni.",
+    "cashContactDesc": "Tutatumia namba hii kukuwasiliana kuhusu nafasi yako.",
+    "cashAtStationConfirmation": "Nafasi yako imehifadhiwa. Lipa pesa taslimu kituoni kabla ya kuondoka.",
+    "changePaymentOption": "Badilisha njia ya malipo"
   },
   "status": {
     "pending": "Inasubiri",

@@ -4,21 +4,22 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bus, MapPin, Calendar, ArrowRight, ArrowLeft, Check, Smartphone,
   Loader, Minus, Plus, Clock, Info, AlertCircle, X, ChevronDown, Search, Lock, Star, Route,
-  Tag, Crown, Users
+  Tag, Crown, Users, Banknote, CreditCard
 } from 'lucide-react';
 import { api, resolveImageUrl } from '../../api';
 import { AgencyRating, AmenityChips } from './AgencyDetails';
 import { captureReferralCode, clearReferralCode, getReferralCode } from '../../utils/referral';
 import { useAuth } from '../../contexts/AuthContext';
-import { useSocket } from '../../contexts/SocketContext';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../ui/Toast';
 import PaymentModal, { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
+import PaymentMethodSelect, { type PaymentChannel } from './PaymentMethodSelect';
+import CashPaymentModal from './CashPaymentModal';
 import i18n from '../../i18n';
 import { searchRoutesOffline } from '../../services/offlineData';
 import { cacheTicketWithImage, cacheTicket } from '../../services/ticketCache';
 import { useOnline } from '../../contexts/OnlineContext';
-import { ticketQuote, mnoFromPaymentMethod } from '../../utils/serviceFee';
+import { ticketQuote, mnoFromPaymentMethod, CASH_RESERVATION_FEE } from '../../utils/serviceFee';
 import { detectPaymentNetwork, paymentMethodForNetwork } from '../../utils/paymentNetwork';
 
 function FieldError({ message }: { message?: string }) {
@@ -30,17 +31,6 @@ function FieldError({ message }: { message?: string }) {
     </p>
   );
 }
-
-const SUCCESS_CONFETTI = [
-  { x: -70, y: -58, r: 210, delay: 0.35, c: '#22C55E', s: 8 },
-  { x: 66, y: -64, r: 150, delay: 0.4, c: '#4ADE80', s: 6 },
-  { x: -52, y: 60, r: 250, delay: 0.45, c: '#15803D', s: 7 },
-  { x: 58, y: 54, r: 190, delay: 0.38, c: '#A3E635', s: 5 },
-  { x: -86, y: -8, r: 220, delay: 0.42, c: '#22C55E', s: 6 },
-  { x: 84, y: -14, r: 160, delay: 0.36, c: '#4ADE80', s: 8 },
-  { x: -22, y: -80, r: 240, delay: 0.5, c: '#86EFAC', s: 5 },
-  { x: 26, y: 76, r: 200, delay: 0.47, c: '#16A34A', s: 7 },
-];
 
 /* ------------------------------------------------------------------ */
 /* Hand-drawn accents (matches the homepage's Odoo-style treatment)   */
@@ -250,7 +240,6 @@ export default function BookingWizard() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { socket } = useSocket();
   const toast = useToast();
   const [useFreeTicket, setUseFreeTicket] = useState(false);
   const [guestName, setGuestName] = useState('');
@@ -268,22 +257,14 @@ export default function BookingWizard() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [bookingResult, setBookingResult] = useState<any>(null);
   const [freeTicketsCount, setFreeTicketsCount] = useState(0);
-  const hasPlayedSound = useRef(false);
 
   const [selectedMonth, setSelectedMonth] = useState(() => kigaliTodayDate().getMonth());
   const [selectedYear, setSelectedYear] = useState(() => kigaliTodayDate().getFullYear());
   const [showDateModal, setShowDateModal] = useState(false);
   const [showTimeModal, setShowTimeModal] = useState(false);
   const [showAgencyModal, setShowAgencyModal] = useState(false);
-  const [showSeatsModal, setShowSeatsModal] = useState(false);
 
-  useEffect(() => {
-    if (step === 1) {
-      setShowSeatsModal(true);
-    }
-  }, [step]);
   const [agencySearch, setAgencySearch] = useState('');
   const [useExtraContactPhone, setUseExtraContactPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -302,11 +283,13 @@ export default function BookingWizard() {
   const [showSchedule, setShowSchedule] = useState(false);
   const autoAdvanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const confirmationRef = useRef<HTMLDivElement>(null);
   const pendingAgencyRef = useRef<string | null>(null);
 
-  // Payment channel is always online via PawaPay
+  // Payment option selection (step 2): opens as a modal on step entry.
+  const [showPaymentOptionModal, setShowPaymentOptionModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showCashModal, setShowCashModal] = useState(false);
+  const [paymentOption, setPaymentOption] = useState<'online' | 'cash' | null>(null);
 
   // Deep-link hydration: /book?to=Huye&agency=...&date=... from SEO landing
   // pages. Pre-fills the destination (origin is fixed to Kigali), jumps to the
@@ -481,11 +464,16 @@ export default function BookingWizard() {
   let onlineTotal = 0;
   let onlineDiscount = 0;
   let onlineTotalBeforeDiscount = 0;
+  let cashTotal = 0;
   if (fareTotal > 0) {
     const quote = ticketQuote({ ticketPrice: fareTotal, depositMno, payoutMno: 'MTN', seats: form.seats });
     onlineTotal = quote.total_price;
     onlineDiscount = quote.discount;
     onlineTotalBeforeDiscount = quote.total_before_discount;
+    // Cash at the station always quotes on the MTN base plus the reservation
+    // risk fee, matching the server's cash pricing.
+    const cashQuote = ticketQuote({ ticketPrice: fareTotal, depositMno: 'MTN', payoutMno: 'MTN', seats: form.seats });
+    cashTotal = cashQuote.total_price + CASH_RESERVATION_FEE;
   }
 
   // Per-seat "everything included" price that matches the payment screen total
@@ -501,21 +489,22 @@ export default function BookingWizard() {
   const phoneDisplay = phoneInput;
   const contactPhoneDisplay = contactPhoneInput;
 
+  const handlePhoneInputChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '').replace(/^250/, '').slice(0, 10);
+    setPhoneInput(digits);
+    const normalized = digits.replace(/^0+/, '').slice(0, 9);
+    const network = detectPaymentNetwork(digits);
+    setForm(f => ({
+      ...f,
+      phone: `${t('booking.phonePrefix')} ${normalized}`,
+      ...(network ? { paymentMethod: paymentMethodForNetwork(network) } : {}),
+    }));
+    if (errors.phone) setErrors(e => ({ ...e, phone: '' }));
+  };
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' as ScrollBehavior });
   }, [step]);
-
-  useEffect(() => {
-    if (bookingResult?.status === 'paid') {
-      window.scrollTo({ top: 0, behavior: 'smooth' as ScrollBehavior });
-    }
-  }, [bookingResult?.status]);
-
-  useEffect(() => {
-    if (bookingResult?.status === 'paid') {
-      window.scrollTo({ top: 0, behavior: 'smooth' as ScrollBehavior });
-    }
-  }, [bookingResult?.status]);
 
   useEffect(() => {
     if (step === 1 && user) {
@@ -530,8 +519,23 @@ export default function BookingWizard() {
     }
   }, [step, user]);
 
+  // Open the payment option modal once when entering the payment step, and
+  // close any step-specific modals when leaving it.
   useEffect(() => {
-    if (step !== 2) return;
+    if (step === 2) {
+      setShowPaymentOptionModal(true);
+    } else {
+      setShowPaymentOptionModal(false);
+      setShowPaymentModal(false);
+      setShowCashModal(false);
+    }
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== 2) {
+      setPaymentOption(null);
+      return;
+    }
     const available = PAYMENT_METHODS;
     if (available.length === 0) return;
     // Prefer the network the phone prefix reveals; otherwise fall back to the
@@ -543,8 +547,6 @@ export default function BookingWizard() {
     } else if (!form.paymentMethod || !available.some(pm => pm.value === form.paymentMethod)) {
       setForm(f => ({ ...f, paymentMethod: available[0].value }));
     }
-    // Online payment is the only option — open the payment modal directly.
-    setShowPaymentModal(true);
   }, [step, form.paymentMethod, form.phone]);
 
   /**/
@@ -555,51 +557,6 @@ export default function BookingWizard() {
       if (scheduleTimerRef.current) clearTimeout(scheduleTimerRef.current);
     };
   }, []);
-
-// Play success sound when booking is confirmed
-  useEffect(() => {
-    if (bookingResult?.status === 'paid' && !hasPlayedSound.current) {
-      hasPlayedSound.current = true;
-      try {
-        const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-        const playNote = (freq: number, startTime: number, duration: number) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.3, startTime);
-          gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(startTime);
-          osc.stop(startTime + duration);
-        };
-        const now = audioCtx.currentTime;
-        playNote(523.25, now, 0.15);
-        playNote(659.25, now + 0.12, 0.15);
-        playNote(783.99, now + 0.24, 0.25);
-      } catch {}
-      // Auto-redirect to My Trips after 3 seconds
-      const redirectTimer = setTimeout(() => {
-        navigate(`/my-bookings?ticket=${bookingResult.bookingId}`);
-      }, 3000);
-      return () => clearTimeout(redirectTimer);
-    }
-  }, [bookingResult?.status, bookingResult?.bookingId]);
-
-  useEffect(() => {
-    if (!socket || !bookingResult?.bookingId) return;
-    const onStatus = (data: { bookingId: string; status: string; referenceCode: string }) => {
-      if (data.bookingId !== bookingResult.bookingId) return;
-      if (data.status === 'confirmed') {
-        setBookingResult((prev: any) => ({ ...prev, status: 'paid' }));
-      }
-    };
-    socket.on('booking_status', onStatus);
-    return () => {
-      socket.off('booking_status', onStatus);
-    };
-  }, [socket, bookingResult?.bookingId]);
 
   // Prefetch the departure schedule + blocked times as soon as a route is
   // selected (using the next bookable date) so the date/time modals open with
@@ -644,12 +601,23 @@ export default function BookingWizard() {
       if (form.seats < 1) e.seats = t('booking.atLeastOneSeat');
     }
     if (step === 2) {
-      if (!form.paymentMethod) e.paymentMethod = t('booking.selectPaymentMethod');
-      const phoneDigits = form.phone.replace(/\D/g, '').replace(/^250/, '');
-      if (!phoneDigits || phoneDigits.length < 9) e.phone = t('booking.phoneRequired');
-      if (useExtraContactPhone) {
-        const contactDigits = form.contactPhone.replace(/\D/g, '').replace(/^250/, '');
-        if (!contactDigits || contactDigits.length < 9) e.contactPhone = t('booking.contactPhoneRequired');
+      const isCash = paymentOption === 'cash';
+      if (!paymentOption) {
+        e.paymentOption = t('booking.choosePaymentOption', { defaultValue: 'Please choose a payment option.' });
+      } else if (isCash) {
+        if (!user && !guestName.trim()) {
+          e.guestName = t('booking.guestNameRequired', { defaultValue: 'Please enter your name' });
+        }
+        const phoneDigits = form.phone.replace(/\D/g, '').replace(/^250/, '');
+        if (!phoneDigits || phoneDigits.length < 9) e.phone = t('booking.phoneRequired');
+      } else {
+        if (!form.paymentMethod) e.paymentMethod = t('booking.selectPaymentMethod');
+        const phoneDigits = form.phone.replace(/\D/g, '').replace(/^250/, '');
+        if (!phoneDigits || phoneDigits.length < 9) e.phone = t('booking.phoneRequired');
+        if (useExtraContactPhone) {
+          const contactDigits = (form.contactPhone || form.phone).replace(/\D/g, '').replace(/^250/, '');
+          if (!contactDigits || contactDigits.length < 9) e.contactPhone = t('booking.contactPhoneRequired');
+        }
       }
     }
     setErrors(e);
@@ -767,6 +735,16 @@ export default function BookingWizard() {
   }, [catalogue, form.origin]);
 
   const handleNext = async () => {
+    if (step === 2) {
+      if (!paymentOption) {
+        setShowPaymentOptionModal(true);
+        return;
+      }
+      if (paymentOption === 'cash' && !showCashModal) {
+        setShowCashModal(true);
+        return;
+      }
+    }
     if (!validate()) return;
     setErrors({});
 
@@ -857,12 +835,13 @@ export default function BookingWizard() {
     try {
       const selectedRoute = availableRoutes.find(r => r._id === form.routeId) || availableRoutes[0];
       const isGuest = !user;
+      const isCash = paymentOption === 'cash';
       // Final guard: the network encoded in the paying number always decides
       // the provider, even if the user never tapped a payment-method card.
-      const detectedNetwork = detectPaymentNetwork(form.phone);
-      const resolvedPaymentMethod = detectedNetwork
-        ? paymentMethodForNetwork(detectedNetwork)
-        : form.paymentMethod;
+      const detectedNetwork = !isCash ? detectPaymentNetwork(form.phone) : null;
+      const resolvedPaymentMethod = isCash
+        ? 'cash'
+        : (detectedNetwork ? paymentMethodForNetwork(detectedNetwork) : form.paymentMethod);
       const bookingData: Record<string, any> = {
         routeId: selectedRoute?._id || form.routeId,
         agencyId: form.agencyId,
@@ -872,9 +851,9 @@ export default function BookingWizard() {
         travelTime: form.travelTime,
         seats: form.seats,
         paymentMethod: resolvedPaymentMethod,
-        paymentChannel: 'pawapay_online',
+        paymentChannel: isCash ? 'cash_at_station' : 'pawapay_online',
         phone: form.phone,
-        contactPhone: useExtraContactPhone ? (form.contactPhone.trim() || undefined) : form.phone,
+        contactPhone: isCash ? form.phone : (useExtraContactPhone ? (form.contactPhone.trim() || form.phone) : form.phone),
       };
 
       // Promoter attribution. The server ignores this when there is no code, and
@@ -909,24 +888,16 @@ export default function BookingWizard() {
       }
 
       if (paymentStatus === 'paid' || paymentStatus === 'pending') {
-        setBookingResult({
-          referenceCode: booking.referenceCode,
-          status: 'paid',
-          totalAmount: booking.totalAmount,
-          origin: booking.origin,
-          destination: booking.destination,
-          travelDate: booking.travelDate,
-          travelTime: booking.travelTime,
-          seats: booking.seats,
-          bookingId: booking._id,
-          ticketImage: booking.ticketImage,
-        });
+        // Online payments that are already confirmed and cash-on-arrival
+        // reservations both finish in the same My Trips ticket modal UI. Only
+        // the generated receipt/ticket wording differs for cash.
         if (booking.ticketImage) {
           const url = resolveImageUrl(booking.ticketImage);
           if (url) cacheTicketWithImage(booking._id, url, booking).catch(() => {});
         } else {
           cacheTicket(booking._id, '', booking).catch(() => {});
         }
+        navigate(`/my-bookings?ticket=${booking._id}`);
       } else if (paymentStatus === 'processing') {
         const totalAmount = booking.pricing?.customerTotal ?? booking.totalAmount;
         navigate(`/payment/${encodeURIComponent(booking.referenceCode)}?bookingId=${booking._id}&amount=${encodeURIComponent(String(totalAmount))}`);
@@ -950,123 +921,14 @@ export default function BookingWizard() {
 
   const STEP_TITLES = [
     t('booking.tripTitle'),
-    t('booking.title5'), t('booking.title6'),
+    t('booking.title5'),
+    t('booking.howToPay', { defaultValue: 'Payment option' }),
   ];
   const STEP_DESCS = [
     t('booking.tripDesc'),
-    t('booking.desc5'), t('booking.desc6'),
+    t('booking.desc5'),
+    t('booking.choosePaymentOption', { defaultValue: 'Choose how you would like to pay for your booking.' }),
   ];
-
-  if (bookingResult?.status === 'paid') {
-    return (
-      <ModalFrame open onClose={() => navigate(`/my-bookings?ticket=${bookingResult.bookingId}`)} labelledBy="booking-success-title" maxWidth={480}>
-        <button
-          type="button"
-          onClick={() => navigate(`/my-bookings?ticket=${bookingResult.bookingId}`)}
-          aria-label="Close"
-          className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-[#F3F4F6] hover:bg-[#E9ECEF] text-[#52525B] flex items-center justify-center transition-colors duration-200 cursor-pointer border-none"
-        >
-          <X size={18} />
-        </button>
-
-        <div ref={confirmationRef} className="flex flex-col items-center p-6 sm:p-10 text-center overflow-y-auto">
-          {/* Animated success badge with pulsing rings + confetti burst */}
-          <div className="relative w-20 h-20 mb-6">
-            <motion.span
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: [0.5, 1.25, 1], opacity: [0, 0.55, 0] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
-              className="absolute inset-0 rounded-full bg-[#22C55E]/30"
-            />
-            <motion.span
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: [0.5, 1.45, 1], opacity: [0, 0.35, 0] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut', delay: 0.45 }}
-              className="absolute inset-0 rounded-full bg-[#22C55E]/20"
-            />
-            {SUCCESS_CONFETTI.map((c, i) => (
-              <motion.span
-                key={i}
-                initial={{ x: 0, y: 0, opacity: 1, scale: 0 }}
-                animate={{ x: c.x, y: c.y, opacity: 0, scale: 1, rotate: c.r }}
-                transition={{ duration: 0.9, delay: c.delay, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute left-1/2 top-1/2 -ml-1 -mt-1 rounded-[2px] pointer-events-none"
-                style={{ width: c.s, height: c.s, background: c.c }}
-              />
-            ))}
-            <motion.div
-              initial={{ scale: 0, rotate: -180 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 14 }}
-              className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#22C55E] to-[#15803D] flex items-center justify-center"
-              style={{ boxShadow: '0 14px 40px -8px rgba(34,197,94,0.7)' }}
-            >
-              <svg viewBox="0 0 24 24" className="w-10 h-10" fill="none" stroke="white" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                <motion.path
-                  d="M20 6 L9 17 L4 12"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.5, delay: 0.3, ease: 'easeOut' }}
-                />
-              </svg>
-            </motion.div>
-          </div>
-
-          <motion.h2
-            id="booking-success-title"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="text-2xl font-bold text-[#111827] mb-2"
-          >
-            {t('booking.confirmed')}
-          </motion.h2>
-
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.7 }}
-            className="text-sm text-[#52525B] mb-6"
-          >
-            {t('booking.redirecting')}
-          </motion.p>
-
-          {bookingResult?.referenceCode && (
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-xs rounded-2xl border border-[#DCFCE7] bg-gradient-to-br from-[#F0FDF4] to-white px-4 py-3 text-left mb-6"
-            >
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-[#52525B]">{t('booking.refCode')}</span>
-                <span className="font-mono font-semibold text-[#15803D]">{bookingResult.referenceCode}</span>
-              </div>
-              {bookingResult?.totalAmount ? (
-                <div className="flex items-center justify-between text-sm mt-1.5 pt-1.5 border-t border-[#DCFCE7]">
-                  <span className="text-[#52525B]">{t('booking.amount')}</span>
-                  <span className="font-bold text-[#111827]">{bookingResult.totalAmount.toLocaleString()} {t('booking.currency')}</span>
-                </div>
-              ) : null}
-            </motion.div>
-          )}
-
-          <motion.button
-            type="button"
-            onClick={() => navigate(`/my-bookings?ticket=${bookingResult.bookingId}`)}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-1 w-full h-12 rounded-lg bg-gradient-to-br from-[#22C55E] to-[#15803D] hover:from-[#16A34A] hover:to-[#15803D] text-white font-semibold text-base flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer border-none shadow-[0_10px_28px_-10px_rgba(34,197,94,0.8)]"
-          >
-            {t('booking.myBookings')}
-          </motion.button>
-        </div>
-      </ModalFrame>
-    );
-  }
 
   const renderAgencyModal = () => {
     // Filter on the agency name or the via point, so "Nairobi" and "Gatuna" both
@@ -1361,14 +1223,42 @@ export default function BookingWizard() {
       case 1:
         return (
           <div className="flex flex-col gap-5">
-            {renderSelectField({
-              label: t('booking.numSeats'),
-              placeholder: t('booking.numSeats'),
-              value: `${form.seats} ${form.seats === 1 ? 'seat' : 'seats'}`,
-              icon: Users,
-              onOpen: () => setShowSeatsModal(true),
-              error: errors.seats,
-            })}
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-sub)] block mb-2">
+                {t('booking.numSeats')}
+              </label>
+              <div className="flex items-center justify-center gap-4 py-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => {
+                    setForm(f => ({ ...f, seats: Math.max(1, f.seats - 1) }));
+                    setErrors(prev => ({ ...prev, seats: '' }));
+                  }}
+                  className="w-12 h-12 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
+                >
+                  <Minus size={18} />
+                </motion.button>
+                <motion.span key={form.seats} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className="text-5xl font-semibold text-[var(--text)] w-20 text-center tabular-nums">
+                  {form.seats}
+                </motion.span>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => {
+                    setForm(f => ({ ...f, seats: Math.min(10, f.seats + 1) }));
+                    setErrors(prev => ({ ...prev, seats: '' }));
+                  }}
+                  className="w-12 h-12 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
+                >
+                  <Plus size={18} />
+                </motion.button>
+              </div>
+              <p className="text-center text-sm text-[var(--text-sub)]">
+                {form.seats} {form.seats === 1 ? 'seat' : 'seats'}
+              </p>
+              {errors.seats && <FieldError message={errors.seats} />}
+            </div>
 
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
               <div className="flex items-center justify-between gap-3">
@@ -1389,6 +1279,43 @@ export default function BookingWizard() {
                 <p className="mt-2 text-[11px] text-[var(--text-muted)]">Book more than 2 tickets (3+ seats) to get a 5% discount.</p>
               )}
             </div>
+          </div>
+        );
+      case 2:
+        return (
+          <div className="flex flex-col gap-3">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-[var(--text-sub)]">
+                  {t('booking.paymentMethod', { defaultValue: 'Payment method' })}
+                </span>
+                <span className="font-semibold text-[var(--text)]">
+                  {paymentOption === 'cash'
+                    ? t('booking.payCashAtStation', { defaultValue: 'Pay cash at the bus station' })
+                    : paymentOption === 'online'
+                    ? t('booking.payOnline', { defaultValue: 'Pay online with MoMo' })
+                    : t('booking.choosePaymentOption', { defaultValue: 'Choose payment option' })}
+                </span>
+              </div>
+              {paymentOption && (
+                <div className="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-[var(--border)]">
+                  <span className="text-sm text-[var(--text-sub)]">
+                    {t('booking.amountToPay', { defaultValue: 'Amount to pay' })}
+                  </span>
+                  <span className="font-semibold text-[var(--text)] tabular-nums">
+                    {(paymentOption === 'cash' ? cashTotal : onlineTotal).toLocaleString()} RWF
+                  </span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPaymentOptionModal(true)}
+              className="w-full h-11 rounded-2xl border-2 border-[var(--border)] text-[var(--blue-dark)] font-semibold hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-colors"
+            >
+              {t('booking.changePaymentOption', { defaultValue: 'Change payment option' })}
+            </button>
+            {errors.paymentOption && <FieldError message={errors.paymentOption} />}
           </div>
         );
 
@@ -1644,100 +1571,6 @@ export default function BookingWizard() {
     );
   };
 
-  const renderSeatsModal = () => {
-    const confirmSeats = () => {
-      setShowSeatsModal(false);
-      setErrors(prev => ({ ...prev, seats: '' }));
-      setStep(2);
-    };
-
-    return (
-      <ModalFrame
-        open={showSeatsModal}
-        onClose={() => setShowSeatsModal(false)}
-        labelledBy="seats-modal-title"
-        maxWidth={640}
-        sheet
-        height={MODAL_VIEWPORT_HEIGHT}
-      >
-        <div className="flex flex-col min-h-0 flex-1">
-          <div className="flex items-start justify-between gap-3 px-5 sm:px-8 pt-4 sm:pt-8 pb-2 shrink-0">
-            <div className="min-w-0">
-              <h2 id="seats-modal-title" className="text-lg font-bold text-[var(--text)]">
-                {t('booking.numSeats')}
-              </h2>
-              <p className="text-sm sm:text-[13px] text-[var(--text-sub)] mt-0.5">
-                Select how many tickets you want to book.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowSeatsModal(false)}
-              aria-label="Close"
-              className="w-9 h-9 rounded-lg bg-[#F3F4F6] hover:bg-[#E9ECEF] text-[#52525B] flex items-center justify-center transition-colors duration-200 cursor-pointer border-none shrink-0"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="px-5 sm:px-8 pb-6">
-            <div className="flex items-center justify-center gap-4 py-4">
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setForm(f => ({ ...f, seats: Math.max(1, f.seats - 1) }))}
-                className="w-12 h-12 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
-              >
-                <Minus size={18} />
-              </motion.button>
-              <motion.span key={form.seats} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className="text-5xl font-semibold text-[var(--text)] w-20 text-center tabular-nums">
-                {form.seats}
-              </motion.span>
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setForm(f => ({ ...f, seats: Math.min(10, f.seats + 1) }))}
-                className="w-12 h-12 rounded-lg border-2 border-[var(--border)] flex items-center justify-center hover:border-[var(--blue)] hover:bg-[var(--blue-bg)] transition-all duration-200 cursor-pointer text-[var(--text-sub)] hover:text-[var(--blue-dark)] shrink-0"
-              >
-                <Plus size={18} />
-              </motion.button>
-            </div>
-
-            <p className="text-center text-sm text-[var(--text-sub)] mb-4">
-              {form.seats} {form.seats === 1 ? 'seat' : 'seats'}
-            </p>
-
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-[var(--text-sub)]">Total to pay</span>
-                <span className="text-lg font-semibold text-[var(--text)] tabular-nums">{onlineTotal.toLocaleString()} RWF</span>
-              </div>
-              {onlineDiscount > 0 ? (
-                <div className="mt-2 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-[var(--text-muted)] line-through tabular-nums">{onlineTotalBeforeDiscount.toLocaleString()} RWF</span>
-                    <span className="text-[11px] font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
-                      Group discount (5%): -{onlineDiscount.toLocaleString()} RWF
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-green-700">Discount applied for booking more than 2 tickets ({form.seats} seats). You save {onlineDiscount.toLocaleString()} RWF.</p>
-                </div>
-              ) : (
-                <p className="mt-2 text-[11px] text-[var(--text-muted)]">Book more than 2 tickets (3+ seats) to get a 5% discount.</p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={confirmSeats}
-              className="mt-5 w-full h-11 rounded-lg bg-[var(--blue)] text-white font-semibold hover:bg-[var(--blue-dark)] transition-colors"
-            >
-              Continue
-            </button>
-          </div>
-        </div>
-      </ModalFrame>
-    );
-  };
-
   const renderTimeModal = () => {
     return (
       <ModalFrame
@@ -1951,7 +1784,7 @@ export default function BookingWizard() {
           {submitting ? (
             <><Loader size={14} className="animate-spin" /> {t('booking.booking')}...</>
           ) : step === 2 ? (
-            <>{t('booking.payNow')} <ArrowRight size={14} /></>
+            <>{paymentOption === 'cash' ? t('booking.confirmBooking', { defaultValue: 'Confirm booking' }) : t('booking.payNow')} <ArrowRight size={14} /></>
           ) : (
             <>{t('booking.continue')} <ArrowRight size={14} /></>
           )}
@@ -1998,7 +1831,54 @@ export default function BookingWizard() {
       )}
         </div>
 
-      {/* Pay Online modal — the only payment option (opens on step 2 entry) */}
+      {/* Payment option selection modal — opens on step 2 entry. */}
+      <PaymentMethodSelect
+        open={step === 2 && showPaymentOptionModal}
+        onClose={() => setShowPaymentOptionModal(false)}
+        onSelect={(channel: PaymentChannel) => {
+          setErrors({});
+          setSubmitError('');
+          if (channel === 'cash_at_station') {
+            setPaymentOption('cash');
+            setShowPaymentOptionModal(false);
+            setShowPaymentModal(false);
+            setShowCashModal(true);
+          } else {
+            setPaymentOption('online');
+            setShowPaymentOptionModal(false);
+            setShowCashModal(false);
+            setShowPaymentModal(true);
+          }
+        }}
+        merchantCodeFee={0}
+        onlineFee={0}
+        merchantTotal={onlineTotal}
+        onlineTotal={onlineTotal}
+        cashTotal={cashTotal}
+        showMerchantCode={false}
+      />
+
+      {/* Cash-at-station contact modal — opened after choosing cash. */}
+      <CashPaymentModal
+        open={step === 2 && showCashModal}
+        onClose={() => setShowCashModal(false)}
+        phoneValue={phoneDisplay}
+        onPhoneChange={handlePhoneInputChange}
+        phoneError={errors.phone}
+        showGuestName={!user}
+        guestName={guestName}
+        onGuestNameChange={(value) => {
+          setGuestName(value);
+          if (errors.guestName) setErrors(e => ({ ...e, guestName: '' }));
+        }}
+        guestNameError={errors.guestName}
+        total={cashTotal}
+        submitting={submitting}
+        onSubmit={handleNext}
+        submitError={submitError || undefined}
+      />
+
+      {/* Pay Online modal — opened after choosing the online option. */}
       <PaymentModal
         open={step === 2 && showPaymentModal}
         onClose={() => {
@@ -2010,18 +1890,7 @@ export default function BookingWizard() {
           setForm(f => ({ ...f, paymentMethod: paymentMethodForNetwork(method) }));
         }}
         phoneValue={phoneDisplay}
-        onPhoneChange={(raw) => {
-          const digits = raw.replace(/\D/g, '').replace(/^250/, '').slice(0, 10);
-          setPhoneInput(digits);
-          const normalized = digits.replace(/^0+/, '').slice(0, 9);
-          const network = detectPaymentNetwork(digits);
-          setForm(f => ({
-            ...f,
-            phone: `${t('booking.phonePrefix')} ${normalized}`,
-            ...(network ? { paymentMethod: paymentMethodForNetwork(network) } : {}),
-          }));
-          if (errors.phone) setErrors(e => ({ ...e, phone: '' }));
-        }}
+        onPhoneChange={handlePhoneInputChange}
         phoneError={errors.phone}
         showGuestName={!user}
         guestName={guestName}
@@ -2055,7 +1924,6 @@ export default function BookingWizard() {
       {renderAgencyModal()}
       {renderDateModal()}
       {renderTimeModal()}
-      {renderSeatsModal()}
     </div>
   );
 }
