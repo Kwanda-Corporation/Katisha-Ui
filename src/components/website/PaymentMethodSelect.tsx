@@ -32,6 +32,7 @@ export default function PaymentMethodSelect({
 
   return (
     <ModalFrame
+      sheet
       open={open}
       onClose={onClose}
       labelledBy="payment-method-select-title"
