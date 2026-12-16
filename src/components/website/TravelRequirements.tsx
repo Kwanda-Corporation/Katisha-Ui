@@ -30,26 +30,38 @@ export interface TravelOptionSet {
   lastReviewedAt: string;
 }
 
-export interface TravelLookup {
-  nationality: NationalityOption & { groupLabels: string[] };
+interface RequirementRule {
+  passport: string;
+  visaNeeded: 'No' | 'Yes' | 'Free';
+  payOnArrival?: boolean;
+  howToGet: string;
+  amount: string;
+  feeUsd?: number | null;
+  yellowFever: 'Required' | 'Recommended';
+  officialUrl: string;
+  notes?: string;
+  verify: boolean;
+  alsoCarry?: string[];
+}
+
+interface DestinationGroupRule {
+  group: string;
+  label: string;
+  description: string;
+  requirement: RequirementRule;
+  isOverridden?: boolean;
+}
+
+interface DestinationExceptionRule {
+  nationalityCodes: string[];
+  nationalityNames: string;
+  requirement: RequirementRule;
+}
+
+interface DestinationRequirements {
   destination: { code: string; name: string; flag: string; officialUrl: string };
-  requirement: {
-    passport: string;
-    visaNeeded: 'No' | 'Yes' | 'Free';
-    howToGet: string;
-    amount: string;
-    feeUsd?: number | null;
-    yellowFever: 'Required' | 'Recommended';
-    officialUrl: string;
-    notes?: string;
-    verify: boolean;
-    alsoCarry: string[];
-  };
-  groupUsed: string | null;
-  groupUsedLabel: string | null;
-  isException: boolean;
-  isOverride: boolean;
-  passportNote?: string;
+  groups: DestinationGroupRule[];
+  exceptions: DestinationExceptionRule[];
   alsoCarry: string[];
   disclaimer: string;
   yellowFeverAdvice: string;
@@ -74,7 +86,7 @@ export async function loadTravelOptions(force = false): Promise<TravelOptionSet>
 }
 
 /* -------------------------------------------------------------------------- */
-/* Searchable nationality picker with flags                                   */
+/* Searchable nationality picker with flags (kept for when the step returns)  */
 /* -------------------------------------------------------------------------- */
 
 export function NationalityPicker({
@@ -82,7 +94,7 @@ export function NationalityPicker({
   onChange,
   error,
   label = 'Nationality',
-  placeholder = 'Search and select your nationality',
+  placeholder = 'Select your nationality',
 }: {
   value: { code: string; name: string; flag: string } | null;
   onChange: (value: { code: string; name: string; flag: string }) => void;
@@ -268,41 +280,122 @@ export function NationalityPicker({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Travel requirements modal (5 items + official link + disclaimer + PDF)     */
+/* Travel requirements modal — all nationality groups for a destination       */
 /* -------------------------------------------------------------------------- */
 
 const visaPillStyle = (visa: string) => {
-  if (visa === 'No') return 'bg-green-50 text-green-700 border-green-200';
-  if (visa === 'Free') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  return 'bg-amber-50 text-amber-800 border-amber-200';
+  if (visa === 'No') return 'bg-green-50 text-green-700';
+  if (visa === 'Free') return 'bg-emerald-50 text-emerald-700';
+  return 'bg-amber-50 text-amber-800';
 };
+
+function visaLabel(visaNeeded: string, payOnArrival?: boolean): string {
+  if (visaNeeded === 'No') return 'No';
+  if (visaNeeded === 'Free') return 'Free';
+  return payOnArrival ? 'Yes — pay on arrival' : 'Yes — apply before travel';
+}
+
+function RequirementItems({ rule }: { rule: RequirementRule }) {
+  return (
+    <div className="mt-3 space-y-3">
+      {/* 1. Passport */}
+      <div className="flex items-start gap-2.5">
+        <span className="w-5 h-5 rounded-full bg-[var(--blue)] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Passport</div>
+          <div className="text-[13px] font-medium text-[var(--text)] mt-0.5 leading-relaxed">{rule.passport}</div>
+        </div>
+      </div>
+
+      {/* 2. Visa needed */}
+      <div className="flex items-start gap-2.5">
+        <span className="w-5 h-5 rounded-full bg-[var(--blue)] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Visa needed?</div>
+          <div className="mt-1">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${visaPillStyle(rule.visaNeeded)}`}>
+              {rule.visaNeeded === 'No' && <Check size={12} />}
+              {visaLabel(rule.visaNeeded, rule.payOnArrival)}
+            </span>
+          </div>
+          {rule.visaNeeded === 'Yes' && rule.payOnArrival && (
+            <p className="text-[11px] text-[var(--text-sub)] mt-1.5 leading-relaxed">
+              You can pay for the visa when you arrive — check the amount and conditions below.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* 3. How to get it */}
+      <div className="flex items-start gap-2.5">
+        <span className="w-5 h-5 rounded-full bg-[var(--blue)] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">How to get it</div>
+          <div className="text-[13px] font-medium text-[var(--text)] mt-0.5 leading-relaxed">{rule.howToGet}</div>
+        </div>
+      </div>
+
+      {/* 4. Amount */}
+      <div className="flex items-start gap-2.5">
+        <span className="w-5 h-5 rounded-full bg-[var(--blue)] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <Wallet size={10} /> Amount (USD unless stated)
+          </div>
+          <div className="text-[13px] font-medium text-[var(--text)] mt-0.5 leading-relaxed">{rule.amount}</div>
+        </div>
+      </div>
+
+      {/* 5. Yellow fever */}
+      <div className="flex items-start gap-2.5">
+        <span className="w-5 h-5 rounded-full bg-[var(--blue)] text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">5</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <Syringe size={10} /> Yellow fever certificate
+          </div>
+          <div className="mt-1">
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
+              rule.yellowFever === 'Required'
+                ? 'bg-red-50 text-red-700'
+                : 'bg-blue-50 text-blue-700'
+            }`}>
+              {rule.yellowFever === 'Required' ? 'Required' : 'Recommended'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {rule.notes && (
+        <p className="text-[11px] text-[var(--text-sub)] leading-relaxed pt-1">{rule.notes}</p>
+      )}
+    </div>
+  );
+}
 
 export function TravelRequirementsModal({
   open,
   onClose,
-  nationalityCode,
   destinationCode,
 }: {
   open: boolean;
   onClose: () => void;
-  nationalityCode?: string | null;
   destinationCode?: string | null;
 }) {
-  const [data, setData] = useState<TravelLookup | null>(null);
+  const [data, setData] = useState<DestinationRequirements | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
 
   const load = useCallback(() => {
-    if (!nationalityCode || !destinationCode) return;
+    if (!destinationCode) return;
     setLoading(true);
     setError('');
-    api.getTravelRequirements({ nationality: nationalityCode, destination: destinationCode })
-      .then((res: any) => setData(res?.data ?? res))
-      .catch((err: any) => setError(err?.message || 'Could not load your travel requirements'))
+    api.getDestinationTravelRequirements(destinationCode)
+      .then((res: any) => setData((res?.data ?? res) as DestinationRequirements))
+      .catch((err: any) => setError(err?.message || 'Could not load the travel requirements'))
       .finally(() => setLoading(false));
-  }, [nationalityCode, destinationCode]);
+  }, [destinationCode]);
 
   useEffect(() => {
     if (!open) return;
@@ -319,11 +412,11 @@ export function TravelRequirementsModal({
   }, [open, onClose]);
 
   const download = async () => {
-    if (!nationalityCode || !destinationCode) return;
+    if (!destinationCode) return;
     setDownloading(true);
     setDownloadError('');
     try {
-      await api.downloadTravelRequirements({ nationality: nationalityCode, destination: destinationCode });
+      await api.downloadTravelRequirements({ destination: destinationCode });
     } catch (err: any) {
       setDownloadError(err?.message || 'Could not download the PDF');
     } finally {
@@ -331,7 +424,7 @@ export function TravelRequirementsModal({
     }
   };
 
-  const req = data?.requirement;
+  const anyVerify = !!data?.groups.some((g) => g.requirement.verify);
 
   return (
     <AnimatePresence>
@@ -352,21 +445,19 @@ export function TravelRequirementsModal({
             className="w-full sm:max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] sm:max-h-[88vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--border)] shrink-0 flex items-start justify-between gap-3">
-              <div className="min-w-0">
+            <div className="px-5 sm:px-6 pt-5 pb-3 shrink-0 flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--blue)]">
-                  <FileText size={14} /> Travel requirements
+                  <FileText size={14} className="shrink-0" /> Travel requirements · All nationalities
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-[var(--text)] mt-1 truncate">
+                <h2 className="text-lg sm:text-xl font-bold text-[var(--text)] mt-1 leading-snug break-words">
                   {data
-                    ? `${data.nationality.flag} ${data.nationality.name} → ${data.destination.flag} ${data.destination.name}`
-                    : 'Your travel requirements'}
+                    ? `${data.destination.flag} ${data.destination.name}`
+                    : 'Travel requirements'}
                 </h2>
                 {data && (
-                  <p className="text-xs text-[var(--text-sub)] mt-1">
-                    {data.groupUsedLabel || data.nationality.groupLabels.join(' · ')}
-                    {data.isException ? ' · nationality-specific rule' : ''}
-                    {' · '}Rules reviewed {data.lastReviewedAt}
+                  <p className="text-xs text-[var(--text-sub)] mt-1 leading-relaxed">
+                    Requirements by nationality group · Rules reviewed {data.lastReviewedAt}
                   </p>
                 )}
               </div>
@@ -380,11 +471,11 @@ export function TravelRequirementsModal({
               </button>
             </div>
 
-            <div className="min-h-0 overflow-y-auto px-5 sm:px-6 py-5">
+            <div className="min-h-0 overflow-y-auto px-5 sm:px-6 py-4">
               {loading ? (
                 <div className="flex flex-col items-center justify-center py-14 text-sm text-[var(--text-sub)] gap-2">
                   <Loader2 size={24} className="animate-spin text-[var(--blue)]" />
-                  Checking the requirements for your trip...
+                  Loading travel requirements...
                 </div>
               ) : error ? (
                 <div className="py-12 text-center">
@@ -398,100 +489,62 @@ export function TravelRequirementsModal({
                     Try again
                   </button>
                 </div>
-              ) : data && req ? (
+              ) : data ? (
                 <div className="space-y-4">
-                  {req.verify && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  {anyVerify && (
+                    <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
                       <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600" />
                       <span>
-                        Some details for this route are marked <strong>[VERIFY]</strong> because sources conflicted or rules may change. Confirm on the official website before you travel.
+                        Rules marked <strong>[VERIFY]</strong> had conflicting or incomplete sources. Confirm on the official website before you travel.
                       </span>
                     </div>
                   )}
 
-                  {/* 1. Passport */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Passport</div>
-                        <div className="text-sm sm:text-[15px] font-semibold text-[var(--text)] mt-1 leading-relaxed">{req.passport}</div>
-                        {data.passportNote && (
-                          <p className="text-xs text-[var(--text-sub)] mt-1.5 leading-relaxed">{data.passportNote}</p>
+                  {data.groups.map((group) => (
+                    <div key={group.group} className="rounded-xl bg-[var(--surface)] p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-[15px] font-bold text-[var(--text)] leading-snug">{group.label}</h3>
+                          {group.description && (
+                            <p className="text-xs text-[var(--text-sub)] mt-0.5 leading-relaxed">{group.description}</p>
+                          )}
+                        </div>
+                        {group.requirement.verify && (
+                          <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">VERIFY</span>
                         )}
                       </div>
+                      <RequirementItems rule={group.requirement} />
                     </div>
-                  </div>
+                  ))}
 
-                  {/* 2. Visa needed */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Visa needed?</div>
-                        <div className="mt-1.5">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-sm font-bold ${visaPillStyle(req.visaNeeded)}`}>
-                            {req.visaNeeded === 'No' && <Check size={14} />}
-                            {req.visaNeeded === 'Yes' ? 'Yes — visa required' : req.visaNeeded === 'Free' ? 'Free' : 'No'}
-                          </span>
+                  {data.exceptions.length > 0 && (
+                    <div className="rounded-xl bg-[var(--surface)] p-4">
+                      <div className="flex items-start gap-2">
+                        <ShieldCheck size={16} className="shrink-0 mt-0.5 text-[var(--blue)]" />
+                        <div>
+                          <h3 className="text-[15px] font-bold text-[var(--text)]">Nationality-specific exceptions</h3>
+                          <p className="text-xs text-[var(--text-sub)] mt-0.5 leading-relaxed">
+                            These apply to specific nationalities instead of the group rules above.
+                          </p>
                         </div>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* 3. How to get it */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">How to get it</div>
-                        <div className="text-sm sm:text-[15px] font-semibold text-[var(--text)] mt-1 leading-relaxed">{req.howToGet}</div>
+                      <div className="mt-3 space-y-3">
+                        {data.exceptions.map((ex, i) => (
+                          <div key={`${ex.nationalityCodes.join('-')}-${i}`} className="rounded-lg bg-white p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className="text-[13px] font-bold text-[var(--text)]">{ex.nationalityNames}</h4>
+                              {ex.requirement.verify && (
+                                <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">VERIFY</span>
+                              )}
+                            </div>
+                            <RequirementItems rule={ex.requirement} />
+                          </div>
+                        ))}
                       </div>
-                    </div>
-                  </div>
-
-                  {/* 4. Amount */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">4</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          <Wallet size={12} /> Amount (USD unless stated)
-                        </div>
-                        <div className="text-sm sm:text-[15px] font-semibold text-[var(--text)] mt-1 leading-relaxed">{req.amount}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 5. Yellow fever */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">5</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          <Syringe size={12} /> Yellow fever certificate
-                        </div>
-                        <div className="mt-1.5">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-sm font-bold ${
-                            req.yellowFever === 'Required'
-                              ? 'bg-red-50 text-red-700 border-red-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
-                          }`}>
-                            {req.yellowFever === 'Required' ? 'Required' : 'Recommended'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {req.notes && (
-                    <div className="rounded-xl border border-[var(--border)] bg-white p-4">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Country notes</div>
-                      <p className="text-[13px] text-[var(--text-sub)] leading-relaxed whitespace-pre-line">{req.notes}</p>
                     </div>
                   )}
 
-                  <div className="rounded-xl border border-[var(--border)] bg-white p-4">
+                  <div className="rounded-xl bg-[var(--surface)] p-4">
                     <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">Also carry</div>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
                       {data.alsoCarry.map((item) => (
@@ -510,27 +563,29 @@ export function TravelRequirementsModal({
                     </p>
                   )}
 
-                  <a
-                    href={req.officialUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-[var(--blue-bg)] px-4 py-3 text-sm font-semibold text-[var(--blue-dark)] no-underline hover:border-[var(--blue)] transition-colors"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <ExternalLink size={15} className="shrink-0" />
-                      <span className="truncate">Official website: {req.officialUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
-                    </span>
-                    <ArrowRight size={15} className="shrink-0" />
-                  </a>
+                  {data.destination.officialUrl && (
+                    <a
+                      href={data.destination.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 rounded-xl bg-[var(--blue-bg)] px-4 py-3 text-sm font-semibold text-[var(--blue-dark)] no-underline hover:bg-blue-100 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <ExternalLink size={15} className="shrink-0" />
+                        <span className="truncate">Official website: {data.destination.officialUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
+                      </span>
+                      <ArrowRight size={15} className="shrink-0" />
+                    </a>
+                  )}
 
-                  <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+                  <div className="rounded-xl bg-orange-50 px-4 py-3">
                     <p className="text-[13px] font-semibold text-orange-900 leading-relaxed">{data.disclaimer}</p>
                   </div>
                 </div>
               ) : null}
             </div>
 
-            <div className="px-5 sm:px-6 py-4 border-t border-[var(--border)] bg-white shrink-0">
+            <div className="px-5 sm:px-6 py-4 bg-white shrink-0">
               {downloadError && (
                 <p className="text-xs text-red-600 mb-2 flex items-center gap-1.5">
                   <AlertTriangle size={12} /> {downloadError}

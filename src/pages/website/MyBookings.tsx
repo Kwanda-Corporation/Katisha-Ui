@@ -514,7 +514,7 @@ export default function MyBookings() {
                         ? (t('booking.ticketPhotoHelp') || 'Photo of your ticket taken by the agent.')
                         : (t('booking.ticketHelp') || 'If you have any problem with your ticket, please contact us on +250 793 216 191.')}
                     </p>
-                    {ticketModalBooking?.nationalityCode && ticketModalBooking?.destinationCountryCode && (
+                    {ticketModalBooking?.destinationCountryCode && (
                       <button
                         type="button"
                         onClick={() => setRequirementsBooking(ticketModalBooking)}
@@ -574,7 +574,6 @@ export default function MyBookings() {
       <TravelRequirementsModal
         open={!!requirementsBooking}
         onClose={() => setRequirementsBooking(null)}
-        nationalityCode={requirementsBooking?.nationalityCode}
         destinationCode={requirementsBooking?.destinationCountryCode}
       />
     </div>

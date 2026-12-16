@@ -419,8 +419,11 @@ export default function BookingWizard() {
     scheduleTimerRef.current = setTimeout(() => setShowSchedule(true), 500);
   };
 
-  const totalSteps = 4;
-  const visibleSteps = [0, 1, 2, 3];
+  // The nationality ("Let's get to know you") step is hidden for now, so the
+  // visible flow is trip -> seats -> payment. Step 3 remains payment so all
+  // step checks below stay unchanged.
+  const totalSteps = 3;
+  const visibleSteps = [0, 1, 3];
 
   const stepToIndex = (s: number) => visibleSteps.indexOf(s);
   const indexToStep = (i: number) => visibleSteps[i];
@@ -1320,13 +1323,16 @@ export default function BookingWizard() {
               }}
               error={errors.nationality}
               label={t('booking.nationalityLabel', { defaultValue: 'What is your nationality?' })}
-              placeholder={t('booking.nationalityPlaceholder', { defaultValue: 'Search and select your nationality' })}
+              placeholder={t('booking.nationalityPlaceholder', { defaultValue: 'Select your nationality' })}
             />
 
             <p className="text-xs text-[var(--text-sub)] leading-relaxed flex items-start gap-2">
               <Info size={14} className="shrink-0 mt-0.5 text-[var(--blue)]" />
               <span>
-                We only use your nationality to show the passport, visa and health documents required for this trip. After payment you can view and download them from your ticket.
+                {t('booking.nationalityPrivacyNote', {
+                  defaultValue:
+                    'We only use your nationality to show the passport, visa and health documents required for this trip. After payment you can view and download them from your ticket.',
+                })}
               </span>
             </p>
           </div>

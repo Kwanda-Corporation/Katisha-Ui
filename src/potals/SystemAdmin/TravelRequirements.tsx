@@ -217,7 +217,7 @@ export default function TravelRequirementsPage() {
     <div className="space-y-5 font-[var(--font-body)]">
       <PageHeader
         title="Travel requirements"
-        subtitle="Default entry rules by destination and nationality group. Edit any group to override the built-in defaults."
+        subtitle="Default entry rules by destination and nationality group. Changes saved here appear in the all-nationalities travel requirements shown to travellers."
         actions={
           <button
             onClick={() => load()}

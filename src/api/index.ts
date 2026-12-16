@@ -251,6 +251,8 @@ export const api = {
   getTravelRequirementOptions: () => request('/travel-requirements/options'),
   getTravelRequirements: (params: { nationality: string; destination: string }) =>
     request('/travel-requirements/lookup', { params }),
+  getDestinationTravelRequirements: (destination: string) =>
+    request('/travel-requirements/destination', { params: { destination } }),
   getAdminTravelRequirements: () => request('/travel-requirements/admin'),
   saveTravelRequirement: (data: {
     destinationCode: string;
@@ -268,8 +270,10 @@ export const api = {
   }) => request('/travel-requirements/admin', { method: 'PUT', body: JSON.stringify(data) }),
   resetTravelRequirement: (destinationCode: string, group: string) =>
     request(`/travel-requirements/admin/${encodeURIComponent(destinationCode)}/${encodeURIComponent(group)}`, { method: 'DELETE' }),
-  downloadTravelRequirements: async (params: { nationality: string; destination: string }) => {
-    const sp = new URLSearchParams(params);
+  downloadTravelRequirements: async (params: { destination: string; nationality?: string }) => {
+    const query: Record<string, string> = { destination: params.destination };
+    if (params.nationality) query.nationality = params.nationality;
+    const sp = new URLSearchParams(query);
     const res = await fetch(`${API_BASE}/travel-requirements/download?${sp.toString()}`);
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
@@ -278,7 +282,10 @@ export const api = {
     const blob = await res.blob();
     const cd = res.headers.get('Content-Disposition') || '';
     const match = cd.match(/filename="?([^"]+)"?/);
-    const filename = match ? match[1] : `Katisha-Travel-Requirements-${params.nationality}-to-${params.destination}.pdf`;
+    const fallback = params.nationality
+      ? `Katisha-Travel-Requirements-${params.nationality}-to-${params.destination}.pdf`
+      : `Katisha-Travel-Requirements-${params.destination}-all-nationalities.pdf`;
+    const filename = match ? match[1] : fallback;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
