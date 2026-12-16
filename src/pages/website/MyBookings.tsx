@@ -16,6 +16,63 @@ import {
   getCachedTicket, getAllCachedTickets,
 } from '../../services/ticketCache';
 
+const COUNTRY_NAME_TO_CODE: Record<string, string> = {
+  rwanda: 'RW',
+  uganda: 'UG',
+  kenya: 'KE',
+  tanzania: 'TZ',
+  'dr congo': 'CD',
+  drc: 'CD',
+  'democratic republic of congo': 'CD',
+  'democratic republic of the congo': 'CD',
+  'congo (drc)': 'CD',
+  zambia: 'ZM',
+  malawi: 'MW',
+  zimbabwe: 'ZW',
+  mozambique: 'MZ',
+  'south africa': 'ZA',
+};
+
+const CITY_TO_COUNTRY_CODE: Record<string, string> = {
+  kigali: 'RW', bugesera: 'RW', gatsibo: 'RW', kayonza: 'RW', kirehe: 'RW', ngoma: 'RW',
+  nyagatare: 'RW', rwamagana: 'RW', burera: 'RW', gakenke: 'RW', gicumbi: 'RW', musanze: 'RW',
+  rulindo: 'RW', gisagara: 'RW', huye: 'RW', kamonyi: 'RW', muhanga: 'RW', nyamagabe: 'RW',
+  nyanza: 'RW', nyaruguru: 'RW', ruhango: 'RW', karongi: 'RW', ngororero: 'RW', nyabihu: 'RW',
+  nyamasheke: 'RW', rubavu: 'RW', rusizi: 'RW', rutsiro: 'RW',
+  kampala: 'UG', entebbe: 'UG', jinja: 'UG', mbarara: 'UG', ntugamo: 'UG', busia: 'UG',
+  nairobi: 'KE', mombasa: 'KE', kisumu: 'KE', nakuru: 'KE', eldoret: 'KE',
+  arusha: 'TZ', 'dar es salaam': 'TZ', dodoma: 'TZ', iringa: 'TZ', kabanga: 'TZ', kahama: 'TZ',
+  kigoma: 'TZ', manyoni: 'TZ', mbeya: 'TZ', morogoro: 'TZ', moshi: 'TZ', mwanza: 'TZ',
+  nzega: 'TZ', shinyanga: 'TZ', singida: 'TZ', sumbawanga: 'TZ', tabora: 'TZ', tunduma: 'TZ',
+  bukoba: 'TZ',
+  lubumbashi: 'CD', kasumbalesa: 'CD', goma: 'CD', bukavu: 'CD', kinshasa: 'CD',
+  lusaka: 'ZM', mutambashwala: 'ZM', ndola: 'ZM', kitwe: 'ZM', livingstone: 'ZM',
+  lilongwe: 'MW', blantyre: 'MW', mzuzu: 'MW', 'kasumuru border': 'MW', kasumulu: 'MW',
+  harare: 'ZW', bulawayo: 'ZW', mutare: 'ZW', victoria: 'ZW',
+  nampula: 'MZ', maputo: 'MZ', beira: 'MZ',
+  johannesburg: 'ZA', 'cape town': 'ZA', durban: 'ZA', pretoria: 'ZA',
+};
+
+/** Resolve the destination country even for older bookings / cached tickets. */
+function resolveDestinationCode(booking: any): string | null {
+  const direct = String(booking?.destinationCountryCode || '').trim().toUpperCase();
+  if (direct) return direct;
+
+  const name = String(booking?.destinationCountryName || '').trim().toLowerCase();
+  if (name && COUNTRY_NAME_TO_CODE[name]) return COUNTRY_NAME_TO_CODE[name];
+
+  const routeCountries = Array.isArray(booking?.route?.countries) ? booking.route.countries : [];
+  for (let i = routeCountries.length - 1; i >= 0; i -= 1) {
+    const key = String(routeCountries[i] || '').trim().toLowerCase();
+    if (COUNTRY_NAME_TO_CODE[key]) return COUNTRY_NAME_TO_CODE[key];
+  }
+
+  const dest = String(booking?.destination || '').trim().toLowerCase();
+  if (CITY_TO_COUNTRY_CODE[dest]) return CITY_TO_COUNTRY_CODE[dest];
+  const first = dest.split(',')[0].trim();
+  return CITY_TO_COUNTRY_CODE[first] || null;
+}
+
 export default function MyBookings() {
   const { t } = useTranslation(); 
   const { isAuthenticated } = useAuth();
@@ -143,6 +200,13 @@ export default function MyBookings() {
     try {
       const res = await api.viewTicket(booking._id);
       const data = res.data;
+      if (data?.booking) {
+        setTicketModalBooking((prev: any) => prev ? {
+          ...prev,
+          ...data.booking,
+          receiptImage: data?.receiptImage || data?.booking?.receiptImage || prev.receiptImage,
+        } : prev);
+      }
       const eTicketUrl = resolveImageUrl(data?.ticket?.imageUrl);
       // The photo uploaded by the agent when the physical ticket was issued.
       const proofUrl = resolveImageUrl(data?.booking?.ticketProofImage);
@@ -231,6 +295,7 @@ export default function MyBookings() {
 
   const { today: todayBookings, upcoming: upcomingBookings } = splitBookings();
   const activeTicketImageUrl = ticketView === 'photo' ? ticketProofUrl : ticketImageUrl;
+  const modalDestinationCode = ticketModalBooking ? resolveDestinationCode(ticketModalBooking) : null;
   const isCashBooking =
     ticketModalBooking?.paymentChannel === 'cash_at_station' ||
     ticketModalBooking?.paymentMethod === 'cash';
@@ -238,6 +303,7 @@ export default function MyBookings() {
   const TicketCard = ({ booking, index, isToday }: { booking: any; index: number; isToday?: boolean }) => {
     const isMerchantPending = booking.paymentChannel === 'momo_merchant' && booking.paymentStatus === 'processing';
     const isPayOnArrival = booking.paymentChannel === 'cash_at_station';
+    const destinationCode = resolveDestinationCode(booking);
     const displayImage = isPayOnArrival
       ? booking.receiptImage
       : (booking.ticketProofImage || booking.ticketImage || booking.merchantReceiptImage);
@@ -292,6 +358,19 @@ export default function MyBookings() {
           <span className="text-[var(--text-muted)]">·</span>
           <span>{booking.travelTime}</span>
         </p>
+        {destinationCode && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setRequirementsBooking({ ...booking, destinationCountryCode: destinationCode });
+            }}
+            className="mt-2.5 h-8 px-3 rounded-lg border border-[var(--blue)] text-[var(--blue-dark)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--blue-bg)] transition-colors cursor-pointer bg-white"
+          >
+            <FileText size={13} />
+            {t('booking.viewTravelRequirements', { defaultValue: 'View travel requirements' })}
+          </button>
+        )}
       </div>
     </motion.div>
     );
@@ -505,7 +584,7 @@ export default function MyBookings() {
                     <img
                       src={isCashBooking ? ticketReceiptUrl! : activeTicketImageUrl!}
                       alt={isCashBooking ? `Receipt ${ticketModalBooking.referenceCode}` : `Ticket ${ticketModalBooking.referenceCode}`}
-                      className="w-auto h-auto max-w-full max-h-[76vh] rounded-lg"
+                      className="w-auto h-auto max-w-full max-h-[68vh] rounded-lg"
                     />
                     <p className="text-white/90 text-sm font-semibold text-center">
                       {isCashBooking
@@ -514,10 +593,10 @@ export default function MyBookings() {
                         ? (t('booking.ticketPhotoHelp') || 'Photo of your ticket taken by the agent.')
                         : (t('booking.ticketHelp') || 'If you have any problem with your ticket, please contact us on +250 793 216 191.')}
                     </p>
-                    {ticketModalBooking?.destinationCountryCode && (
+                    {modalDestinationCode && (
                       <button
                         type="button"
-                        onClick={() => setRequirementsBooking(ticketModalBooking)}
+                        onClick={() => setRequirementsBooking({ ...ticketModalBooking, destinationCountryCode: modalDestinationCode })}
                         className="h-11 px-5 rounded-lg bg-white text-[var(--blue-dark)] text-sm font-semibold inline-flex items-center justify-center gap-2 border-none cursor-pointer hover:bg-[var(--blue-bg)] transition-colors shadow-lg"
                       >
                         <FileText size={16} />
@@ -574,7 +653,7 @@ export default function MyBookings() {
       <TravelRequirementsModal
         open={!!requirementsBooking}
         onClose={() => setRequirementsBooking(null)}
-        destinationCode={requirementsBooking?.destinationCountryCode}
+        destinationCode={resolveDestinationCode(requirementsBooking)}
       />
     </div>
   );
