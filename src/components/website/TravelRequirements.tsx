@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle, ArrowRight, Check, ChevronDown, Download, ExternalLink,
@@ -295,6 +295,56 @@ function visaLabel(visaNeeded: string, payOnArrival?: boolean): string {
   return payOnArrival ? 'Yes — pay on arrival' : 'Yes — apply before travel';
 }
 
+interface RequirementValueGroup {
+  value: string;
+  labels: string[];
+}
+
+function groupByRequirement(
+  groups: DestinationGroupRule[],
+  pick: (rule: RequirementRule) => string,
+): RequirementValueGroup[] {
+  const map = new Map<string, string[]>();
+  for (const g of groups) {
+    const value = (pick(g.requirement) || '').trim();
+    if (!value) continue;
+    const existing = map.get(value) || [];
+    existing.push(g.label);
+    map.set(value, existing);
+  }
+  return Array.from(map.entries()).map(([value, labels]) => ({ value, labels }));
+}
+
+function AppliesTo({ labels }: { labels: string[] }) {
+  return (
+    <p className="text-[11px] font-medium text-[var(--text-sub)] mt-1 leading-relaxed">
+      <span className="text-[var(--text-muted)]">Applies to:</span> {labels.join(' · ')}
+    </p>
+  );
+}
+
+function RequirementBlock({
+  number,
+  title,
+  children,
+}: {
+  number: number;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="rounded-xl bg-[var(--surface)] p-4">
+      <div className="flex items-center gap-2.5">
+        <span className="w-6 h-6 rounded-full bg-[var(--blue)] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+          {number}
+        </span>
+        <h3 className="text-[13px] font-bold uppercase tracking-wider text-[var(--text)]">{title}</h3>
+      </div>
+      <div className="mt-3 space-y-2.5">{children}</div>
+    </div>
+  );
+}
+
 function RequirementItems({ rule }: { rule: RequirementRule }) {
   return (
     <div className="mt-3 space-y-3">
@@ -425,6 +475,53 @@ export function TravelRequirementsModal({
   };
 
   const anyVerify = !!data?.groups.some((g) => g.requirement.verify);
+  const groups = data?.groups ?? [];
+  const passportRows = groupByRequirement(groups, (r) => r.passport);
+  const howRows = groupByRequirement(groups, (r) => r.howToGet);
+  const amountRows = groupByRequirement(groups, (r) => r.amount);
+  const noteRows = groupByRequirement(groups, (r) => r.notes || '');
+  const labelsMatching = (pred: (r: RequirementRule) => boolean) =>
+    groups.filter((g) => pred(g.requirement)).map((g) => g.label);
+  const visaBuckets = data
+    ? [
+        {
+          key: 'no',
+          title: 'No visa required',
+          labels: labelsMatching((r) => r.visaNeeded === 'No'),
+          tone: 'bg-green-50 text-green-700',
+        },
+        {
+          key: 'free',
+          title: 'Free visa / free entry',
+          labels: labelsMatching((r) => r.visaNeeded === 'Free'),
+          tone: 'bg-emerald-50 text-emerald-700',
+        },
+        {
+          key: 'arrival',
+          title: 'Visa required — pay on arrival',
+          labels: labelsMatching((r) => r.visaNeeded === 'Yes' && !!r.payOnArrival),
+          tone: 'bg-amber-50 text-amber-800',
+        },
+        {
+          key: 'before',
+          title: 'Visa required — apply before travel',
+          labels: labelsMatching((r) => r.visaNeeded === 'Yes' && !r.payOnArrival),
+          tone: 'bg-amber-50 text-amber-800',
+        },
+      ].filter((b) => b.labels.length > 0)
+    : [];
+  const yfBuckets = [
+    {
+      title: 'Required',
+      labels: labelsMatching((r) => r.yellowFever === 'Required'),
+      tone: 'bg-red-50 text-red-700',
+    },
+    {
+      title: 'Recommended',
+      labels: labelsMatching((r) => r.yellowFever === 'Recommended'),
+      tone: 'bg-blue-50 text-blue-700',
+    },
+  ].filter((b) => b.labels.length > 0);
 
   return (
     <AnimatePresence>
@@ -448,7 +545,7 @@ export function TravelRequirementsModal({
             <div className="px-5 sm:px-6 pt-5 pb-3 shrink-0 flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--blue)]">
-                  <FileText size={14} className="shrink-0" /> Travel requirements · All nationalities
+                  <FileText size={14} className="shrink-0" /> Travel requirements
                 </div>
                 <h2 className="text-lg sm:text-xl font-bold text-[var(--text)] mt-1 leading-snug break-words">
                   {data
@@ -457,7 +554,7 @@ export function TravelRequirementsModal({
                 </h2>
                 {data && (
                   <p className="text-xs text-[var(--text-sub)] mt-1 leading-relaxed">
-                    Requirements by nationality group · Rules reviewed {data.lastReviewedAt}
+                    Applies to all travellers · Rules reviewed {data.lastReviewedAt}
                   </p>
                 )}
               </div>
@@ -500,22 +597,74 @@ export function TravelRequirementsModal({
                     </div>
                   )}
 
-                  {data.groups.map((group) => (
-                    <div key={group.group} className="rounded-xl bg-[var(--surface)] p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="text-[15px] font-bold text-[var(--text)] leading-snug">{group.label}</h3>
-                          {group.description && (
-                            <p className="text-xs text-[var(--text-sub)] mt-0.5 leading-relaxed">{group.description}</p>
-                          )}
-                        </div>
-                        {group.requirement.verify && (
-                          <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">VERIFY</span>
+                  <RequirementBlock number={1} title="Passport">
+                    {passportRows.map((row) => (
+                      <div key={row.value}>
+                        <p className="text-[13px] font-medium text-[var(--text)] leading-relaxed">{row.value}</p>
+                        {passportRows.length > 1 && <AppliesTo labels={row.labels} />}
+                      </div>
+                    ))}
+                  </RequirementBlock>
+
+                  <RequirementBlock number={2} title="Visa needed?">
+                    {visaBuckets.map((bucket) => (
+                      <div key={bucket.key}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${bucket.tone}`}>
+                          {bucket.key === 'no' && <Check size={12} />}
+                          {bucket.title}
+                        </span>
+                        <AppliesTo labels={bucket.labels} />
+                        {bucket.key === 'arrival' && (
+                          <p className="text-[11px] text-[var(--text-sub)] mt-1 leading-relaxed">
+                            You can pay for the visa when you arrive — check the amount below.
+                          </p>
                         )}
                       </div>
-                      <RequirementItems rule={group.requirement} />
+                    ))}
+                  </RequirementBlock>
+
+                  <RequirementBlock number={3} title="How to get it">
+                    {howRows.map((row) => (
+                      <div key={row.value}>
+                        <p className="text-[13px] font-medium text-[var(--text)] leading-relaxed">{row.value}</p>
+                        {howRows.length > 1 && <AppliesTo labels={row.labels} />}
+                      </div>
+                    ))}
+                  </RequirementBlock>
+
+                  <RequirementBlock number={4} title="Amount (USD unless stated)">
+                    {amountRows.map((row) => (
+                      <div key={row.value}>
+                        <p className="text-[13px] font-medium text-[var(--text)] leading-relaxed">{row.value}</p>
+                        {amountRows.length > 1 && <AppliesTo labels={row.labels} />}
+                      </div>
+                    ))}
+                  </RequirementBlock>
+
+                  <RequirementBlock number={5} title="Yellow fever certificate">
+                    {yfBuckets.map((bucket) => (
+                      <div key={bucket.title}>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${bucket.tone}`}>
+                          {bucket.title}
+                        </span>
+                        <AppliesTo labels={bucket.labels} />
+                      </div>
+                    ))}
+                  </RequirementBlock>
+
+                  {noteRows.length > 0 && (
+                    <div className="rounded-xl bg-[var(--surface)] p-4">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">Notes</div>
+                      <div className="space-y-2.5">
+                        {noteRows.map((row) => (
+                          <div key={row.value}>
+                            <p className="text-[12px] text-[var(--text-sub)] leading-relaxed">{row.value}</p>
+                            {noteRows.length > 1 && <AppliesTo labels={row.labels} />}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
+                  )}
 
                   {data.exceptions.length > 0 && (
                     <div className="rounded-xl bg-[var(--surface)] p-4">

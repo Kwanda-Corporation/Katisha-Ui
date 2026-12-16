@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bus, MapPin, Calendar, ArrowRight, ArrowLeft, Check, Smartphone,
   Loader, Minus, Plus, Clock, Info, AlertCircle, X, ChevronDown, Search, Lock, Star, Route,
-  Tag, Crown, Users, Banknote, CreditCard
+  Tag, Crown
 } from 'lucide-react';
 import { api, resolveImageUrl } from '../../api';
 import { AgencyRating, AmenityChips } from './AgencyDetails';
