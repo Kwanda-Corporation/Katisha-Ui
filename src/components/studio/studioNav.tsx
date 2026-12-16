@@ -45,6 +45,7 @@ export const STUDIO_NAV: Record<string, StudioNavConfig> = {
       { id: 'notifications', labelKey: 'nav.notifications', path: '/dashboard/notifications', icon: <Bell size={size} /> },
       { id: 'announcements', labelKey: 'nav.announcements', path: '/dashboard/announcements', icon: <Megaphone size={size} /> },
       { id: 'promotions', labelKey: 'nav.promotions', path: '/dashboard/promotions', icon: <BadgePercent size={size} /> },
+      { id: 'travel-requirements', labelKey: 'nav.travelRequirements', path: '/dashboard/travel-requirements', icon: <ShieldCheck size={size} /> },
     ],
   },
   agency_admin: {

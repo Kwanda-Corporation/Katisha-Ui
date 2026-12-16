@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { ArrowLeft, Download, Loader, AlertCircle, Bus } from 'lucide-react';
+import { ArrowLeft, Loader, AlertCircle, Bus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { api, resolveImageUrl } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { cacheTicketWithImage, getCachedTicket } from '../../services/ticketCache';
-import { downloadImage } from '../../utils/downloadImage';
 import SEO from '../../components/seo/SEO';
 
 export default function TicketView() {
@@ -63,13 +62,6 @@ export default function TicketView() {
     ticketData?.booking?.paymentChannel === 'cash_at_station' ||
     ticketData?.booking?.paymentMethod === 'cash';
   const receiptUrl = imageSrc(ticketData?.receiptImage || ticketData?.booking?.receiptImage);
-
-  const downloadTicketImage = (url: string | undefined, kind: 'ticket' | 'photo') => {
-    const src = imageSrc(url);
-    if (!src || !ticketData?.booking) return;
-    const name = kind === 'photo' ? 'ticket-photo' : 'ticket';
-    void downloadImage(src, `${name}-${ticketData.booking.referenceCode || 'ticket'}.${kind === 'photo' ? 'jpg' : 'png'}`);
-  };
 
   if (!isAuthenticated) {
     return (
@@ -135,19 +127,6 @@ export default function TicketView() {
                   alt={`Receipt ${ticketData.booking.referenceCode}`}
                   className="w-full h-auto"
                 />
-                <div className="p-3 border-t border-[var(--border)] flex justify-end">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await downloadImage(receiptUrl, `receipt-${ticketData.booking.referenceCode || 'receipt'}.png`);
-                      navigate('/my-bookings');
-                    }}
-                    className="h-9 px-4 rounded-lg bg-[var(--green-cta)] hover:bg-[var(--green-cta-hover)] text-[var(--green-ink)] text-xs font-semibold flex items-center gap-2 cursor-pointer border-none transition-colors"
-                  >
-                    <Download size={14} />
-                    {t('booking.downloadReceipt', { defaultValue: 'Download Receipt' })}
-                  </button>
-                </div>
               </div>
             )}
 
@@ -159,16 +138,6 @@ export default function TicketView() {
                   alt={`Ticket ${ticketData.booking.referenceCode}`}
                   className="w-full h-auto"
                 />
-                <div className="p-3 border-t border-[var(--border)] flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => downloadTicketImage(ticketData.ticket.imageUrl, 'ticket')}
-                    className="h-9 px-4 rounded-lg bg-[var(--blue)] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer border-none hover:bg-[var(--blue-dark)] transition-colors"
-                  >
-                    <Download size={14} />
-                    {t('booking.downloadTicket') || 'Download Ticket'}
-                  </button>
-                </div>
               </div>
             )}
 
@@ -184,14 +153,6 @@ export default function TicketView() {
                       {t('booking.ticketPhotoHelp') || 'Photo of your ticket taken by the agent.'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => downloadTicketImage(ticketData.booking.ticketProofImage, 'photo')}
-                    className="shrink-0 h-9 px-4 rounded-lg bg-[var(--blue)] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer border-none hover:bg-[var(--blue-dark)] transition-colors"
-                  >
-                    <Download size={14} />
-                    {t('booking.downloadPhoto') || 'Download Photo'}
-                  </button>
                 </div>
                 <button
                   type="button"

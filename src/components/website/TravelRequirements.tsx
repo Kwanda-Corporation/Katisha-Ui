@@ -1,0 +1,563 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  AlertTriangle, ArrowRight, Check, ChevronDown, Download, ExternalLink,
+  FileText, Loader2, Search, ShieldCheck, Syringe, Wallet, X,
+} from 'lucide-react';
+import { api } from '../../api';
+
+export interface NationalityOption {
+  code: string;
+  name: string;
+  flag: string;
+  continent?: string;
+  groups: string[];
+}
+
+export interface TravelGroupInfo {
+  code: string;
+  label: string;
+  description: string;
+}
+
+export interface TravelOptionSet {
+  nationalities: NationalityOption[];
+  destinations: Array<{ code: string; name: string; flag: string }>;
+  groups: TravelGroupInfo[];
+  alsoCarry: string[];
+  disclaimer: string;
+  yellowFeverAdvice: string;
+  lastReviewedAt: string;
+}
+
+export interface TravelLookup {
+  nationality: NationalityOption & { groupLabels: string[] };
+  destination: { code: string; name: string; flag: string; officialUrl: string };
+  requirement: {
+    passport: string;
+    visaNeeded: 'No' | 'Yes' | 'Free';
+    howToGet: string;
+    amount: string;
+    feeUsd?: number | null;
+    yellowFever: 'Required' | 'Recommended';
+    officialUrl: string;
+    notes?: string;
+    verify: boolean;
+    alsoCarry: string[];
+  };
+  groupUsed: string | null;
+  groupUsedLabel: string | null;
+  isException: boolean;
+  isOverride: boolean;
+  passportNote?: string;
+  alsoCarry: string[];
+  disclaimer: string;
+  yellowFeverAdvice: string;
+  lastReviewedAt: string;
+  reviewNote: string;
+}
+
+let optionsCache: TravelOptionSet | null = null;
+let optionsPromise: Promise<TravelOptionSet> | null = null;
+
+export async function loadTravelOptions(force = false): Promise<TravelOptionSet> {
+  if (!force && optionsCache) return optionsCache;
+  if (!force && optionsPromise) return optionsPromise;
+  optionsPromise = api.getTravelRequirementOptions()
+    .then((res: any) => {
+      const data = res?.data ?? res;
+      optionsCache = data as TravelOptionSet;
+      return optionsCache;
+    })
+    .finally(() => { optionsPromise = null; });
+  return optionsPromise!;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Searchable nationality picker with flags                                   */
+/* -------------------------------------------------------------------------- */
+
+export function NationalityPicker({
+  value,
+  onChange,
+  error,
+  label = 'Nationality',
+  placeholder = 'Search and select your nationality',
+}: {
+  value: { code: string; name: string; flag: string } | null;
+  onChange: (value: { code: string; name: string; flag: string }) => void;
+  error?: string;
+  label?: string;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [options, setOptions] = useState<TravelOptionSet | null>(optionsCache);
+  const [loading, setLoading] = useState(!optionsCache);
+  const [loadError, setLoadError] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const fetchOptions = useCallback((force = false) => {
+    setLoading(true);
+    setLoadError('');
+    loadTravelOptions(force)
+      .then((data) => setOptions(data))
+      .catch((err: any) => setLoadError(err?.message || 'Could not load nationalities'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!options) fetchOptions();
+    const t = window.setTimeout(() => inputRef.current?.focus(), 80);
+    return () => window.clearTimeout(t);
+  }, [open, options, fetchOptions]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const list = options?.nationalities || [];
+    const q = query.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (n) => n.name.toLowerCase().includes(q) || n.code.toLowerCase().includes(q),
+    );
+  }, [options, query]);
+
+  const pick = (n: NationalityOption) => {
+    onChange({ code: n.code, name: n.name, flag: n.flag });
+    setOpen(false);
+    setQuery('');
+  };
+
+  return (
+    <div className="min-w-0">
+      <label className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-sub)] block mb-2">
+        {label}
+      </label>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`group w-full h-[54px] rounded-lg border-[1.5px] bg-white pl-3 pr-3.5 text-left text-base outline-none cursor-pointer transition-all duration-200 flex items-center justify-between gap-2.5 ${
+          value ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
+        } border-[var(--blue)] hover:border-[var(--blue-dark)] focus-visible:border-[var(--blue-dark)] focus-visible:ring-4 focus-visible:ring-[var(--blue-bg)] hover:shadow-[0_3px_12px_-5px_rgba(8,84,174,0.45)]`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0 flex-1">
+          <span className="w-9 h-9 rounded-lg bg-[var(--blue-bg)] text-[var(--blue-dark)] flex items-center justify-center shrink-0 text-xl leading-none overflow-hidden">
+            {value ? value.flag : '🌍'}
+          </span>
+          <span className={`truncate ${value ? 'font-semibold' : ''}`}>
+            {value ? value.name : placeholder}
+          </span>
+        </span>
+        <ChevronDown size={16} className="shrink-0 text-[var(--text-muted)]" />
+      </button>
+      {error && (
+        <p className="flex items-center gap-1.5 text-sm text-red-500 mt-1.5">
+          <AlertTriangle size={12} className="shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="fixed inset-0 z-[150] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[85vh] sm:max-h-[70vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 sm:px-6 pt-5 pb-3 shrink-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-[var(--text)]">What&apos;s your nationality?</h2>
+                    <p className="text-[13px] text-[var(--text-sub)] mt-0.5">
+                      Search by country name. This helps us show the documents you need.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close"
+                    className="w-9 h-9 rounded-lg bg-[#F3F4F6] hover:bg-[#E9ECEF] text-[#52525B] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="relative mt-4">
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+                  <input
+                    ref={inputRef}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search nationality or country code..."
+                    className="w-full h-12 rounded-lg border border-[#E5E7EB] bg-white pl-10 pr-4 text-base outline-none transition-all focus:border-[var(--blue)] focus:ring-4 focus:ring-[var(--blue-bg)]"
+                  />
+                </div>
+              </div>
+              <div className="min-h-0 overflow-y-auto px-3 sm:px-4 pb-4">
+                {loading ? (
+                  <div className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--text-sub)]">
+                    <Loader2 size={18} className="animate-spin text-[var(--blue)]" /> Loading nationalities...
+                  </div>
+                ) : loadError ? (
+                  <div className="py-10 text-center">
+                    <p className="text-sm text-red-600 mb-3">{loadError}</p>
+                    <button
+                      type="button"
+                      onClick={() => fetchOptions(true)}
+                      className="h-9 px-4 rounded-lg bg-[var(--blue)] text-white text-sm font-semibold border-none cursor-pointer"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-[var(--text-sub)]">
+                    No nationality matches &ldquo;{query}&rdquo;.
+                  </div>
+                ) : (
+                  <div className="flex flex-col">
+                    {filtered.map((n) => {
+                      const selected = value?.code === n.code;
+                      return (
+                        <button
+                          key={n.code}
+                          type="button"
+                          onClick={() => pick(n)}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors cursor-pointer border-none ${
+                            selected ? 'bg-[var(--blue-bg)]' : 'bg-transparent hover:bg-[#F9FAFB]'
+                          }`}
+                        >
+                          <span className="text-2xl leading-none w-8 text-center shrink-0" aria-hidden="true">
+                            {n.flag}
+                          </span>
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[15px] font-medium text-[var(--text)] truncate">{n.name}</span>
+                            <span className="block text-xs text-[var(--text-muted)]">{n.code}</span>
+                          </span>
+                          {selected && <Check size={16} className="text-[var(--blue)] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Travel requirements modal (5 items + official link + disclaimer + PDF)     */
+/* -------------------------------------------------------------------------- */
+
+const visaPillStyle = (visa: string) => {
+  if (visa === 'No') return 'bg-green-50 text-green-700 border-green-200';
+  if (visa === 'Free') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  return 'bg-amber-50 text-amber-800 border-amber-200';
+};
+
+export function TravelRequirementsModal({
+  open,
+  onClose,
+  nationalityCode,
+  destinationCode,
+}: {
+  open: boolean;
+  onClose: () => void;
+  nationalityCode?: string | null;
+  destinationCode?: string | null;
+}) {
+  const [data, setData] = useState<TravelLookup | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+
+  const load = useCallback(() => {
+    if (!nationalityCode || !destinationCode) return;
+    setLoading(true);
+    setError('');
+    api.getTravelRequirements({ nationality: nationalityCode, destination: destinationCode })
+      .then((res: any) => setData(res?.data ?? res))
+      .catch((err: any) => setError(err?.message || 'Could not load your travel requirements'))
+      .finally(() => setLoading(false));
+  }, [nationalityCode, destinationCode]);
+
+  useEffect(() => {
+    if (!open) return;
+    setData(null);
+    setDownloadError('');
+    load();
+  }, [open, load]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  const download = async () => {
+    if (!nationalityCode || !destinationCode) return;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      await api.downloadTravelRequirements({ nationality: nationalityCode, destination: destinationCode });
+    } catch (err: any) {
+      setDownloadError(err?.message || 'Could not download the PDF');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const req = data?.requirement;
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-[200] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full sm:max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] sm:max-h-[88vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--border)] shrink-0 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--blue)]">
+                  <FileText size={14} /> Travel requirements
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-[var(--text)] mt-1 truncate">
+                  {data
+                    ? `${data.nationality.flag} ${data.nationality.name} → ${data.destination.flag} ${data.destination.name}`
+                    : 'Your travel requirements'}
+                </h2>
+                {data && (
+                  <p className="text-xs text-[var(--text-sub)] mt-1">
+                    {data.groupUsedLabel || data.nationality.groupLabels.join(' · ')}
+                    {data.isException ? ' · nationality-specific rule' : ''}
+                    {' · '}Rules reviewed {data.lastReviewedAt}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="w-9 h-9 rounded-lg bg-[#F3F4F6] hover:bg-[#E9ECEF] text-[#52525B] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="min-h-0 overflow-y-auto px-5 sm:px-6 py-5">
+              {loading ? (
+                <div className="flex flex-col items-center justify-center py-14 text-sm text-[var(--text-sub)] gap-2">
+                  <Loader2 size={24} className="animate-spin text-[var(--blue)]" />
+                  Checking the requirements for your trip...
+                </div>
+              ) : error ? (
+                <div className="py-12 text-center">
+                  <AlertTriangle size={32} className="mx-auto text-amber-500 mb-3" />
+                  <p className="text-sm text-[var(--text-sub)] mb-4">{error}</p>
+                  <button
+                    type="button"
+                    onClick={load}
+                    className="h-10 px-5 rounded-lg bg-[var(--blue)] text-white text-sm font-semibold border-none cursor-pointer hover:bg-[var(--blue-dark)]"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : data && req ? (
+                <div className="space-y-4">
+                  {req.verify && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                      <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600" />
+                      <span>
+                        Some details for this route are marked <strong>[VERIFY]</strong> because sources conflicted or rules may change. Confirm on the official website before you travel.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* 1. Passport */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Passport</div>
+                        <div className="text-sm sm:text-[15px] font-semibold text-[var(--text)] mt-1 leading-relaxed">{req.passport}</div>
+                        {data.passportNote && (
+                          <p className="text-xs text-[var(--text-sub)] mt-1.5 leading-relaxed">{data.passportNote}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Visa needed */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Visa needed?</div>
+                        <div className="mt-1.5">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-sm font-bold ${visaPillStyle(req.visaNeeded)}`}>
+                            {req.visaNeeded === 'No' && <Check size={14} />}
+                            {req.visaNeeded === 'Yes' ? 'Yes — visa required' : req.visaNeeded === 'Free' ? 'Free' : 'No'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3. How to get it */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">How to get it</div>
+                        <div className="text-sm sm:text-[15px] font-semibold text-[var(--text)] mt-1 leading-relaxed">{req.howToGet}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4. Amount */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">4</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          <Wallet size={12} /> Amount (USD unless stated)
+                        </div>
+                        <div className="text-sm sm:text-[15px] font-semibold text-[var(--text)] mt-1 leading-relaxed">{req.amount}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5. Yellow fever */}
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-[var(--blue)] text-white text-xs font-bold flex items-center justify-center shrink-0">5</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          <Syringe size={12} /> Yellow fever certificate
+                        </div>
+                        <div className="mt-1.5">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-sm font-bold ${
+                            req.yellowFever === 'Required'
+                              ? 'bg-red-50 text-red-700 border-red-200'
+                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                          }`}>
+                            {req.yellowFever === 'Required' ? 'Required' : 'Recommended'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {req.notes && (
+                    <div className="rounded-xl border border-[var(--border)] bg-white p-4">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Country notes</div>
+                      <p className="text-[13px] text-[var(--text-sub)] leading-relaxed whitespace-pre-line">{req.notes}</p>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-[var(--border)] bg-white p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">Also carry</div>
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                      {data.alsoCarry.map((item) => (
+                        <li key={item} className="flex items-start gap-2 text-[13px] text-[var(--text)]">
+                          <Check size={14} className="text-[var(--blue)] shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {data.yellowFeverAdvice && (
+                    <p className="text-xs text-[var(--text-sub)] leading-relaxed flex items-start gap-2">
+                      <ShieldCheck size={14} className="shrink-0 mt-0.5 text-[var(--blue)]" />
+                      <span>{data.yellowFeverAdvice}</span>
+                    </p>
+                  )}
+
+                  <a
+                    href={req.officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-[var(--blue-bg)] px-4 py-3 text-sm font-semibold text-[var(--blue-dark)] no-underline hover:border-[var(--blue)] transition-colors"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <ExternalLink size={15} className="shrink-0" />
+                      <span className="truncate">Official website: {req.officialUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
+                    </span>
+                    <ArrowRight size={15} className="shrink-0" />
+                  </a>
+
+                  <div className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+                    <p className="text-[13px] font-semibold text-orange-900 leading-relaxed">{data.disclaimer}</p>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="px-5 sm:px-6 py-4 border-t border-[var(--border)] bg-white shrink-0">
+              {downloadError && (
+                <p className="text-xs text-red-600 mb-2 flex items-center gap-1.5">
+                  <AlertTriangle size={12} /> {downloadError}
+                </p>
+              )}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={download}
+                  disabled={!data || downloading}
+                  className="flex-1 h-11 rounded-lg bg-[var(--blue)] text-white text-sm font-semibold flex items-center justify-center gap-2 border-none cursor-pointer hover:bg-[var(--blue-dark)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                  {downloading ? 'Preparing PDF...' : 'Download requirements (PDF)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="h-11 px-5 rounded-lg border-2 border-[var(--border)] text-[var(--text)] text-sm font-semibold bg-white cursor-pointer hover:bg-[#F9FAFB] transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

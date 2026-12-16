@@ -113,7 +113,7 @@ export function AgencyHighlightBadge({ className = '' }: { className?: string })
   const { t } = useTranslation();
   return (
     <span className={`agency-highlight-badge ${className}`}>
-      <Crown size={10} aria-hidden="true" className="text-[var(--gold-dark)]" />
+      <Crown size={10} aria-hidden="true" className="text-[var(--blue-dark)]" />
       {t('agencies.highlighted')}
     </span>
   );

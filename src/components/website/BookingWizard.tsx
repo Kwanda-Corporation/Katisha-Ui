@@ -15,6 +15,7 @@ import { useToast } from '../ui/Toast';
 import PaymentModal, { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
 import PaymentMethodSelect, { type PaymentChannel } from './PaymentMethodSelect';
 import CashPaymentModal from './CashPaymentModal';
+import { NationalityPicker } from './TravelRequirements';
 import i18n from '../../i18n';
 import { searchRoutesOffline } from '../../services/offlineData';
 import { cacheTicketWithImage, cacheTicket } from '../../services/ticketCache';
@@ -243,6 +244,7 @@ export default function BookingWizard() {
   const toast = useToast();
   const [useFreeTicket, setUseFreeTicket] = useState(false);
   const [guestName, setGuestName] = useState('');
+  const [nationality, setNationality] = useState<{ code: string; name: string; flag: string } | null>(null);
 
 
   const [step, setStep] = useState(0);
@@ -417,13 +419,17 @@ export default function BookingWizard() {
     scheduleTimerRef.current = setTimeout(() => setShowSchedule(true), 500);
   };
 
-  const totalSteps = 3;
-  const visibleSteps = [0, 1, 2];
+  const totalSteps = 4;
+  const visibleSteps = [0, 1, 2, 3];
 
   const stepToIndex = (s: number) => visibleSteps.indexOf(s);
   const indexToStep = (i: number) => visibleSteps[i];
 
   const selectedRoute = availableRoutes.find(r => r._id === form.routeId);
+  const destinationCountryLabel = (() => {
+    const countries = Array.isArray(selectedRoute?.countries) ? selectedRoute.countries.filter(Boolean) : [];
+    return countries.length ? countries[countries.length - 1] : form.destination;
+  })();
   const effectivePrice = selectedRoute?.effectivePrice || availableRoutes[0]?.price || 0;
   const fareTotal = effectivePrice * form.seats || 0;
 
@@ -522,7 +528,7 @@ export default function BookingWizard() {
   // Open the payment option modal once when entering the payment step, and
   // close any step-specific modals when leaving it.
   useEffect(() => {
-    if (step === 2) {
+    if (step === 3) {
       setShowPaymentOptionModal(true);
     } else {
       setShowPaymentOptionModal(false);
@@ -532,7 +538,7 @@ export default function BookingWizard() {
   }, [step]);
 
   useEffect(() => {
-    if (step !== 2) {
+    if (step !== 3) {
       setPaymentOption(null);
       return;
     }
@@ -601,6 +607,9 @@ export default function BookingWizard() {
       if (form.seats < 1) e.seats = t('booking.atLeastOneSeat');
     }
     if (step === 2) {
+      if (!nationality?.code) e.nationality = 'Please select your nationality';
+    }
+    if (step === 3) {
       const isCash = paymentOption === 'cash';
       if (!paymentOption) {
         e.paymentOption = t('booking.choosePaymentOption', { defaultValue: 'Please choose a payment option.' });
@@ -735,7 +744,7 @@ export default function BookingWizard() {
   }, [catalogue, form.origin]);
 
   const handleNext = async () => {
-    if (step === 2) {
+    if (step === 3) {
       if (!paymentOption) {
         setShowPaymentOptionModal(true);
         return;
@@ -850,6 +859,7 @@ export default function BookingWizard() {
         travelDate: form.travelDate,
         travelTime: form.travelTime,
         seats: form.seats,
+        nationalityCode: nationality?.code,
         paymentMethod: resolvedPaymentMethod,
         paymentChannel: isCash ? 'cash_at_station' : 'pawapay_online',
         phone: form.phone,
@@ -922,11 +932,13 @@ export default function BookingWizard() {
   const STEP_TITLES = [
     t('booking.tripTitle'),
     t('booking.title5'),
+    t('booking.nationalityTitle', { defaultValue: "Let's get to know you" }),
     t('booking.howToPay', { defaultValue: 'Payment option' }),
   ];
   const STEP_DESCS = [
     t('booking.tripDesc'),
     t('booking.desc5'),
+    t('booking.nationalityDesc', { defaultValue: "What's your nationality? We use it to show the travel documents you need." }),
     t('booking.choosePaymentOption', { defaultValue: 'Choose how you would like to pay for your booking.' }),
   ];
 
@@ -1012,12 +1024,17 @@ export default function BookingWizard() {
                     transition={{ duration: 0.1 }}
                     whileTap={{ scale: 0.99 }}
                     onClick={() => handleAgencySelect(route)}
-                    className={`w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-lg text-left cursor-pointer border-none transition-colors duration-150 ${
-                      selected ? 'bg-[var(--blue-bg)] text-[var(--blue-dark)]' : 'text-[var(--text)] hover:bg-[#F9FAFB]'
-                    } ${route.agency?.highlighted ? 'agency-highlight-soft' : ''}`}
-                    style={route.agency?.highlighted
-                      ? { outline: '2px solid var(--gold)', outlineOffset: '-2px', boxShadow: '0 0 0 3px var(--gold-soft)' }
-                      : undefined}
+                    className={`w-full flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-lg text-left cursor-pointer border transition-colors duration-150 ${
+                      selected || route.agency?.highlighted
+                        ? 'border-[var(--blue)]'
+                        : 'border-transparent'
+                    } ${
+                      selected
+                        ? 'bg-[var(--blue-bg)] text-[var(--blue-dark)]'
+                        : route.agency?.highlighted
+                        ? 'bg-[#F3F4F6] text-[var(--text)] hover:bg-[#ECEEF1]'
+                        : 'text-[var(--text)] hover:bg-[#F9FAFB]'
+                    }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-[13px] font-semibold ${selected ? 'bg-[var(--blue)]/15 text-[var(--blue)]' : 'bg-[#F3F4F6] text-[var(--text-sub)]'}`}>
@@ -1035,7 +1052,7 @@ export default function BookingWizard() {
                             <Star size={12} className="inline shrink-0 ml-1 mb-0.5 text-[#FCD34D]" fill="currentColor" />
                           )}
                           {route.agency?.highlighted && (
-                            <Crown size={12} className="inline shrink-0 ml-1 mb-0.5 text-[var(--gold-dark)]" fill="currentColor" aria-label="Highlighted agency" />
+                            <Crown size={12} className="inline shrink-0 ml-1 mb-0.5 text-[var(--blue)]" fill="currentColor" aria-label="Highlighted agency" />
                           )}
                         </span>
                         {Number(route.agency?.rating) > 0 && (
@@ -1282,6 +1299,39 @@ export default function BookingWizard() {
           </div>
         );
       case 2:
+        return (
+          <div className="flex flex-col gap-5">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 flex items-start gap-3">
+              <span className="w-10 h-10 rounded-lg bg-[var(--blue-bg)] text-[var(--blue-dark)] flex items-center justify-center text-xl shrink-0">🌍</span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--text)]">Where are you travelling to?</p>
+                <p className="text-sm text-[var(--text-sub)] mt-0.5">
+                  {form.destination}
+                  {destinationCountryLabel && destinationCountryLabel !== form.destination ? ` (${destinationCountryLabel})` : ''}
+                </p>
+              </div>
+            </div>
+
+            <NationalityPicker
+              value={nationality}
+              onChange={(value) => {
+                setNationality(value);
+                if (errors.nationality) setErrors(prev => ({ ...prev, nationality: '' }));
+              }}
+              error={errors.nationality}
+              label={t('booking.nationalityLabel', { defaultValue: 'What is your nationality?' })}
+              placeholder={t('booking.nationalityPlaceholder', { defaultValue: 'Search and select your nationality' })}
+            />
+
+            <p className="text-xs text-[var(--text-sub)] leading-relaxed flex items-start gap-2">
+              <Info size={14} className="shrink-0 mt-0.5 text-[var(--blue)]" />
+              <span>
+                We only use your nationality to show the passport, visa and health documents required for this trip. After payment you can view and download them from your ticket.
+              </span>
+            </p>
+          </div>
+        );
+      case 3:
         return (
           <div className="flex flex-col gap-3">
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
@@ -1783,7 +1833,7 @@ export default function BookingWizard() {
         >
           {submitting ? (
             <><Loader size={14} className="animate-spin" /> {t('booking.booking')}...</>
-          ) : step === 2 ? (
+          ) : step === 3 ? (
             <>{paymentOption === 'cash' ? t('booking.confirmBooking', { defaultValue: 'Confirm booking' }) : t('booking.payNow')} <ArrowRight size={14} /></>
           ) : (
             <>{t('booking.continue')} <ArrowRight size={14} /></>
@@ -1792,7 +1842,7 @@ export default function BookingWizard() {
       </motion.div>
 
       {/* Footer info */}
-      {step !== 2 && (
+      {step !== 3 && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -1833,7 +1883,7 @@ export default function BookingWizard() {
 
       {/* Payment option selection modal — opens on step 2 entry. */}
       <PaymentMethodSelect
-        open={step === 2 && showPaymentOptionModal}
+        open={step === 3 && showPaymentOptionModal}
         onClose={() => setShowPaymentOptionModal(false)}
         onSelect={(channel: PaymentChannel) => {
           setErrors({});
@@ -1860,7 +1910,7 @@ export default function BookingWizard() {
 
       {/* Cash-at-station contact modal — opened after choosing cash. */}
       <CashPaymentModal
-        open={step === 2 && showCashModal}
+        open={step === 3 && showCashModal}
         onClose={() => setShowCashModal(false)}
         phoneValue={phoneDisplay}
         onPhoneChange={handlePhoneInputChange}
@@ -1880,10 +1930,11 @@ export default function BookingWizard() {
 
       {/* Pay Online modal — opened after choosing the online option. */}
       <PaymentModal
-        open={step === 2 && showPaymentModal}
+        open={step === 3 && showPaymentModal}
         onClose={() => {
           setShowPaymentModal(false);
-          setStep(1);
+          setPaymentOption(null);
+          setShowPaymentOptionModal(true);
         }}
         paymentMethod={form.paymentMethod === 'airtel' ? 'airtel' : 'mtn'}
         onPaymentMethodChange={(method) => {

@@ -247,6 +247,48 @@ export const api = {
   updateAgentAssignedRoutes: (agentId: string, routeIds: string[]) =>
     request(`/users/${agentId}/assigned-routes`, { method: 'PATCH', body: JSON.stringify({ routeIds }) }),
 
+  // Travel requirements (nationality / destination)
+  getTravelRequirementOptions: () => request('/travel-requirements/options'),
+  getTravelRequirements: (params: { nationality: string; destination: string }) =>
+    request('/travel-requirements/lookup', { params }),
+  getAdminTravelRequirements: () => request('/travel-requirements/admin'),
+  saveTravelRequirement: (data: {
+    destinationCode: string;
+    group: string;
+    passport?: string;
+    visaNeeded?: 'No' | 'Yes' | 'Free';
+    howToGet?: string;
+    amount?: string;
+    feeUsd?: number | null;
+    yellowFever?: 'Required' | 'Recommended';
+    officialUrl?: string;
+    notes?: string;
+    verify?: boolean;
+    alsoCarry?: string[];
+  }) => request('/travel-requirements/admin', { method: 'PUT', body: JSON.stringify(data) }),
+  resetTravelRequirement: (destinationCode: string, group: string) =>
+    request(`/travel-requirements/admin/${encodeURIComponent(destinationCode)}/${encodeURIComponent(group)}`, { method: 'DELETE' }),
+  downloadTravelRequirements: async (params: { nationality: string; destination: string }) => {
+    const sp = new URLSearchParams(params);
+    const res = await fetch(`${API_BASE}/travel-requirements/download?${sp.toString()}`);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json.message || 'Could not download the travel requirements');
+    }
+    const blob = await res.blob();
+    const cd = res.headers.get('Content-Disposition') || '';
+    const match = cd.match(/filename="?([^"]+)"?/);
+    const filename = match ? match[1] : `Katisha-Travel-Requirements-${params.nationality}-to-${params.destination}.pdf`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   // Notifications
   getNotifications: (params?: Record<string, string>) => request('/notifications', { params }),
   markNotificationsRead: () => request('/notifications/read', { method: 'PATCH' }),

@@ -1035,24 +1035,24 @@ p {
   height: 56px;
 }
 
-/* Golden highlight for promoted bus agencies. The admin dashboard toggles
-   these on an agency, so the same treatment is reused on showcase cards,
-   route listings and the agency landing page. The declarations are forced so
-   they always beat the Tailwind border utilities used on the cards. */
+/* Highlight for promoted bus agencies: subtle blue outline on a gray card,
+   with no shadow. Reused on showcase cards, route listings, the agency
+   landing page and the agency picker. */
 .agency-highlight,
 .agency-highlight:hover {
-  border-color: var(--gold) !important;
-  border-width: 2px !important;
+  border-color: var(--blue) !important;
+  border-width: 1px !important;
   border-style: solid !important;
-  box-shadow: 0 0 0 1px var(--gold), 0 0 0 4px var(--gold-soft),
-    0 24px 48px -28px rgba(166, 124, 0, 0.7) !important;
+  background-color: #F3F4F6 !important;
+  box-shadow: none !important;
 }
 
 .agency-highlight-soft,
 .agency-highlight-soft:hover {
-  outline: 2px solid var(--gold) !important;
-  outline-offset: -2px;
-  box-shadow: 0 0 0 3px var(--gold-soft) !important;
+  outline: 1px solid var(--blue) !important;
+  outline-offset: -1px;
+  background-color: #F3F4F6 !important;
+  box-shadow: none !important;
 }
 
 .agency-highlight-badge {
@@ -1060,8 +1060,8 @@ p {
   align-items: center;
   gap: 0.25rem;
   border-radius: 9999px;
-  background: var(--gold-soft);
-  color: var(--gold-dark);
+  background: #F3F4F6;
+  color: var(--blue-dark);
   padding: 0.1rem 0.5rem;
   font-size: 0.6875rem;
   font-weight: 700;

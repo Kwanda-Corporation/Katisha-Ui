@@ -1,20 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Download, Eye, Loader, AlertCircle, X } from 'lucide-react';
+import { Clock, Eye, Loader, AlertCircle, X, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api, resolveImageUrl } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSocket } from '../../contexts/SocketContext';
 import { useOnline } from '../../contexts/OnlineContext';
 import TopNav from '../../components/website/TopNav';
+import { TravelRequirementsModal } from '../../components/website/TravelRequirements';
 import SEO from '../../components/seo/SEO';
 import Pagination from '../../components/ui/Pagination';
 import {
   clearExpiredTickets, cacheTicketWithImage,
   getCachedTicket, getAllCachedTickets,
 } from '../../services/ticketCache';
-import { downloadImage } from '../../utils/downloadImage';
 
 export default function MyBookings() {
   const { t } = useTranslation(); 
@@ -40,18 +40,11 @@ export default function MyBookings() {
   const [ticketLoading, setTicketLoading] = useState(false);
   const [ticketError, setTicketError] = useState('');
   const [merchantReceiptBooking, setMerchantReceiptBooking] = useState<any>(null);
+  const [requirementsBooking, setRequirementsBooking] = useState<any>(null);
 
   const openMerchantReceipt = (booking: any) => {
     setMerchantReceiptBooking(booking);
   };
-
-  const downloadMerchantReceipt = useCallback(async () => {
-    const booking = merchantReceiptBooking;
-    if (!booking?.merchantReceiptImage) return;
-    const url = resolveImageUrl(booking.merchantReceiptImage);
-    if (!url) return;
-    await downloadImage(url, `katisha-receipt-${booking.referenceCode || 'receipt'}.png`);
-  }, [merchantReceiptBooking]);
 
   const closeTicketModal = () => {
     setTicketModalBooking(null);
@@ -196,38 +189,6 @@ export default function MyBookings() {
     params.delete('ticket');
     setSearchParams(params, { replace: true });
   }, [bookings, loading, loadTicketModal, searchParams, setSearchParams]);
-
-  // Download the ticket image to the user's device. Uses the shared blob-based
-  // downloader so the browser saves the file instead of navigating to it (a
-  // plain <a href download> is ignored for cross-origin URLs). Falls back to
-  // opening the image in a new tab when the remote host blocks cross-origin
-  // fetches.
-  const downloadTicket = useCallback(async () => {
-    const isPhoto = ticketView === 'photo';
-    const url = isPhoto ? ticketProofUrl : ticketImageUrl;
-    const booking = ticketModalBooking;
-    if (!url || !booking) return;
-    const name = isPhoto ? 'ticket-photo' : 'ticket';
-    await downloadImage(url, `${name}-${booking.referenceCode || 'ticket'}.${isPhoto ? 'jpg' : 'png'}`);
-    setTicketModalBooking(null);
-    setTicketImageUrl(null);
-    setTicketProofUrl(null);
-    setTicketView('eticket');
-  }, [ticketView, ticketProofUrl, ticketImageUrl, ticketModalBooking]);
-
-  const downloadReceipt = useCallback(async () => {
-    const booking = ticketModalBooking;
-    const url =
-      ticketReceiptUrl ||
-      (booking?.receiptImage ? resolveImageUrl(booking.receiptImage) : null);
-    if (!url || !booking) return;
-    try {
-      await downloadImage(url, `receipt-${booking.referenceCode || 'receipt'}.png`);
-    } finally {
-      // After downloading the receipt, automatically return to the My Trips list.
-      closeTicketModal();
-    }
-  }, [ticketReceiptUrl, ticketModalBooking]);
 
   // Real-time updates
   useEffect(() => {
@@ -553,26 +514,14 @@ export default function MyBookings() {
                         ? (t('booking.ticketPhotoHelp') || 'Photo of your ticket taken by the agent.')
                         : (t('booking.ticketHelp') || 'If you have any problem with your ticket, please contact us on +250 793 216 191.')}
                     </p>
-                  </div>
-                  <div className="flex flex-col sm:flex-row lg:flex-col w-full lg:w-auto lg:shrink-0 gap-3">
-                    {ticketReceiptUrl && (
+                    {ticketModalBooking?.nationalityCode && ticketModalBooking?.destinationCountryCode && (
                       <button
-                        onClick={downloadReceipt}
-                        className="w-full lg:w-auto h-14 lg:h-16 px-8 lg:px-10 rounded-lg bg-[var(--green-cta)] hover:bg-[var(--green-cta-hover)] active:bg-[var(--green-cta-active)] text-[var(--green-ink)] text-base lg:text-lg font-semibold cursor-pointer border-none flex items-center justify-center gap-2.5 transition-colors shadow-lg"
+                        type="button"
+                        onClick={() => setRequirementsBooking(ticketModalBooking)}
+                        className="h-11 px-5 rounded-lg bg-white text-[var(--blue-dark)] text-sm font-semibold inline-flex items-center justify-center gap-2 border-none cursor-pointer hover:bg-[var(--blue-bg)] transition-colors shadow-lg"
                       >
-                        <Download size={24} />
-                        {t('booking.downloadReceipt', { defaultValue: 'Download Receipt' })}
-                      </button>
-                    )}
-                    {!isCashBooking && (
-                      <button
-                        onClick={downloadTicket}
-                        className="w-full lg:w-auto h-14 lg:h-16 px-8 lg:px-10 rounded-lg bg-[var(--blue)] hover:bg-[var(--blue-dark)] text-white text-base lg:text-lg font-semibold cursor-pointer border-none flex items-center justify-center gap-2.5 transition-colors shadow-lg"
-                      >
-                        <Download size={24} />
-                        {ticketView === 'photo'
-                          ? (t('booking.downloadPhoto') || 'Download Photo')
-                          : (t('booking.downloadTicket') || 'Download Ticket')}
+                        <FileText size={16} />
+                        {t('booking.viewTravelRequirements', { defaultValue: 'View travel requirements' })}
                       </button>
                     )}
                   </div>
@@ -613,14 +562,6 @@ export default function MyBookings() {
                 alt="Payment receipt"
                 className="w-full max-w-[360px] rounded-2xl shadow-2xl border border-[#FDE68A] mb-5"
               />
-              <button
-                type="button"
-                onClick={downloadMerchantReceipt}
-                className="w-full max-w-[360px] h-14 rounded-2xl bg-[#D97706] hover:bg-[#B45309] text-white text-base font-bold flex items-center justify-center gap-3 transition-colors duration-200 cursor-pointer border-none shadow-lg"
-              >
-                <Download size={20} />
-                {t('booking.downloadReceipt', { defaultValue: 'Download Receipt' })}
-              </button>
               <p className="text-white/70 text-xs text-center mt-4 max-w-xs">
                 {t('booking.receiptDesc', { defaultValue: 'Your payment is being verified. We will send your ticket once confirmed.' })}
               </p>
@@ -628,6 +569,14 @@ export default function MyBookings() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Travel requirements modal — opened from the ticket modal */}
+      <TravelRequirementsModal
+        open={!!requirementsBooking}
+        onClose={() => setRequirementsBooking(null)}
+        nationalityCode={requirementsBooking?.nationalityCode}
+        destinationCode={requirementsBooking?.destinationCountryCode}
+      />
     </div>
   );
 }

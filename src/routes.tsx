@@ -42,6 +42,7 @@ const SystemBookingsPage = lazy(() => import('./potals/SystemAdmin/SystemBooking
 const SystemAdminOverview = lazy(() => import('./layouts/dashboard/SystemDashboard'));
 const RoutePricesPage = lazy(() => import('./potals/SystemAdmin/RoutePricing'));
 const PromotionsPage = lazy(() => import('./potals/SystemAdmin/Promotions'));
+const TravelRequirementsPage = lazy(() => import('./potals/SystemAdmin/TravelRequirements'));
 const PromotersPage = lazy(() => import('./potals/SystemAdmin/Promoters'));
 const AgencyAgentsPage = lazy(() => import('./potals/Agency/Agents'));
 const TrackingPage = lazy(() => import('./potals/Common/TrackingPage'));
@@ -199,6 +200,13 @@ export default function AppRoutes() {
         <Route path="promotions" element={
           <ProtectedRoute roles={[UserRole.SYSTEM_ADMIN]}>
             <PromotionsPage />
+          </ProtectedRoute>
+        } />
+
+        {/* Travel requirements (System Admin) */}
+        <Route path="travel-requirements" element={
+          <ProtectedRoute roles={[UserRole.SYSTEM_ADMIN]}>
+            <TravelRequirementsPage />
           </ProtectedRoute>
         } />
 
