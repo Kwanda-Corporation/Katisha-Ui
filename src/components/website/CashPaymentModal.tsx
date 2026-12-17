@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Banknote, Check, Loader, Smartphone, User, X } from 'lucide-react';
 import { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
+import CountryCodePicker, { type CountryPickerOption } from './CountryCodePicker';
 
 interface CashPaymentModalProps {
   open: boolean;
@@ -16,6 +17,10 @@ interface CashPaymentModalProps {
   submitting?: boolean;
   onSubmit: () => void;
   submitError?: string;
+  /** Selected phone country (ISO2) and all dialling-code options. */
+  country?: string;
+  countryOptions?: CountryPickerOption[];
+  onCountryChange?: (option: CountryPickerOption) => void;
 }
 
 export default function CashPaymentModal({
@@ -32,9 +37,16 @@ export default function CashPaymentModal({
   submitting = false,
   onSubmit,
   submitError,
+  country,
+  countryOptions = [],
+  onCountryChange,
 }: CashPaymentModalProps) {
   const { t } = useTranslation();
   const currency = t('booking.currency');
+  const selectedCountry = countryOptions.find((option) => option.iso2 === country);
+  const phonePlaceholder = selectedCountry && selectedCountry.dial !== '250'
+    ? t('booking.phonePlaceholder', { defaultValue: '7XX XXX XXX' })
+    : t('booking.payPhonePlaceholder', { defaultValue: '7XX XXX XXX' });
 
   return (
     <ModalFrame
@@ -98,19 +110,9 @@ export default function CashPaymentModal({
         {/* Main panel */}
         <div className="flex-1 min-w-0 flex flex-col overflow-y-auto">
           <div className="px-5 pt-4 sm:px-7 sm:pt-5 pb-3 border-b border-[#E5E7EB]">
-            <div className="flex items-center justify-between gap-3">
-              <h4 id="cash-payment-modal-title" className="flex-1 min-w-0 text-[15px] font-bold leading-tight text-[#111827]">
-                {t('booking.payCashAtStation', { defaultValue: 'Pay cash at the bus station' })}
-              </h4>
-              <div className="text-right shrink-0">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-                  {t('booking.amountToPay', { defaultValue: 'Amount to pay' })}
-                </span>
-                <span className="text-[16px] font-extrabold text-[#0854AE] tabular-nums whitespace-nowrap">
-                  {total.toLocaleString()} {currency}
-                </span>
-              </div>
-            </div>
+            <h4 id="cash-payment-modal-title" className="min-w-0 pr-9 text-[15px] font-bold leading-tight text-[#111827]">
+              {t('booking.payCashAtStation', { defaultValue: 'Pay cash at the bus station' })}
+            </h4>
           </div>
 
           <div className="px-5 pt-4 sm:px-7 pb-4 space-y-3">
@@ -140,6 +142,17 @@ export default function CashPaymentModal({
             )}
 
             <div className="space-y-2">
+              {countryOptions.length > 0 && onCountryChange && (
+                <CountryCodePicker
+                  id="cash-country"
+                  label={t('booking.country', { defaultValue: 'Country' })}
+                  value={country || selectedCountry?.iso2 || ''}
+                  options={countryOptions}
+                  onChange={onCountryChange}
+                  title={t('booking.selectCountry', { defaultValue: 'Select country' })}
+                  className="mb-1"
+                />
+              )}
               <label htmlFor="cash-contact-phone" className="block text-sm font-semibold text-[#111827]">
                 {t('booking.contactPhone', { defaultValue: 'Phone number' })}
               </label>
@@ -152,9 +165,9 @@ export default function CashPaymentModal({
                   autoComplete="tel"
                   value={phoneValue}
                   onChange={e => onPhoneChange(e.target.value)}
-                  placeholder={t('booking.payPhonePlaceholder', { defaultValue: '7XX XXX XXX' })}
+                  placeholder={phonePlaceholder}
                   aria-invalid={!!phoneError}
-                  maxLength={11}
+                  maxLength={12}
                   className={`w-full h-12 sm:h-14 rounded-2xl border bg-white pl-11 pr-4 text-base outline-none placeholder:text-[#A1A1AA] transition-all duration-200 ${
                     phoneError
                       ? 'border-[#FCA5A5] focus:border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/20'

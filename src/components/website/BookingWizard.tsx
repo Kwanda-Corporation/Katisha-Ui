@@ -15,6 +15,7 @@ import { useToast } from '../ui/Toast';
 import PaymentModal, { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
 import PaymentMethodSelect, { type PaymentChannel } from './PaymentMethodSelect';
 import CashPaymentModal from './CashPaymentModal';
+import type { CountryPickerOption } from './CountryCodePicker';
 import { NationalityPicker } from './TravelRequirements';
 import i18n from '../../i18n';
 import { searchRoutesOffline } from '../../services/offlineData';
@@ -22,6 +23,15 @@ import { cacheTicketWithImage, cacheTicket } from '../../services/ticketCache';
 import { useOnline } from '../../contexts/OnlineContext';
 import { ticketQuote, mnoFromPaymentMethod, CASH_RESERVATION_FEE } from '../../utils/serviceFee';
 import { detectPaymentNetwork, paymentMethodForNetwork } from '../../utils/paymentNetwork';
+import { ALL_COUNTRY_CODES, iso3For } from '../../utils/countries';
+import {
+  FALLBACK_PAYMENT_COUNTRIES,
+  FALLBACK_RATES,
+  convertFromRwf,
+  paymentCountryToDialOption,
+  type PaymentCountryOption,
+  type PaymentOptionsResponse,
+} from '../../utils/paymentOptions';
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -251,7 +261,7 @@ export default function BookingWizard() {
   const [form, setForm] = useState<BookingForm>({
     journeyType: 'east_africa', origin: 'Kigali', destination: '', via: '', travelDate: '', travelTime: '',
     routeId: '', agencyId: '', pickupPoint: '', seats: 1,
-    paymentMethod: '', phone: '+250 ', contactPhone: '',
+    paymentMethod: '', phone: '', contactPhone: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [availableRoutes, setAvailableRoutes] = useState<any[]>([]);
@@ -292,6 +302,39 @@ export default function BookingWizard() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
   const [paymentOption, setPaymentOption] = useState<'online' | 'cash' | null>(null);
+  // Country-aware payment catalogue (pawaPay active countries) and FX table.
+  const [paymentCountries, setPaymentCountries] = useState<PaymentCountryOption[]>(FALLBACK_PAYMENT_COUNTRIES);
+  const [paymentRates, setPaymentRates] = useState<Record<string, number>>(FALLBACK_RATES);
+  const [onlineCountryIso2, setOnlineCountryIso2] = useState('RW');
+  const [cashCountryIso2, setCashCountryIso2] = useState('RW');
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getPaymentOptions()
+      .then((res: { data?: PaymentOptionsResponse } & Partial<PaymentOptionsResponse>) => {
+        if (cancelled) return;
+        const data: Partial<PaymentOptionsResponse> | undefined = res?.data ?? res;
+        const countries = Array.isArray(data?.countries) && data.countries.length
+          ? data.countries
+          : FALLBACK_PAYMENT_COUNTRIES;
+        setPaymentCountries(countries);
+        if (data?.rates && Object.keys(data.rates).length) {
+          setPaymentRates({ ...FALLBACK_RATES, ...data.rates });
+        }
+        const detected =
+          countries.find((country) => country.code === data?.detectedCountry) ||
+          countries.find((country) => country.code === 'RWA') ||
+          countries[0];
+        if (detected) {
+          setOnlineCountryIso2(detected.iso2);
+          setCashCountryIso2(detected.iso2);
+        }
+      })
+      .catch(() => {
+        // Keep the offline pawaPay fallback catalogue already in state.
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   // Deep-link hydration: /book?to=Huye&agency=...&date=... from SEO landing
   // pages. Pre-fills the destination (origin is fixed to Kigali), jumps to the
@@ -485,6 +528,35 @@ export default function BookingWizard() {
     cashTotal = cashQuote.total_price + CASH_RESERVATION_FEE;
   }
 
+  const onlineCountry =
+    paymentCountries.find((country) => country.iso2 === onlineCountryIso2) ||
+    paymentCountries.find((country) => country.code === 'RWA') ||
+    paymentCountries[0];
+  const selectedOnlineProvider =
+    onlineCountry?.providers.find((provider) => provider.method === (form.paymentMethod || 'mom')) ||
+    onlineCountry?.providers[0] ||
+    null;
+  const onlineCurrency = selectedOnlineProvider?.currency || onlineCountry?.currency || 'RWF';
+  const displayOnlineTotal = convertFromRwf(onlineTotal, onlineCurrency, paymentRates);
+  const displayOnlineTotalBeforeDiscount = convertFromRwf(onlineTotalBeforeDiscount, onlineCurrency, paymentRates);
+  const displayOnlineDiscount = Math.max(0, displayOnlineTotalBeforeDiscount - displayOnlineTotal);
+
+  const onlineCountryOptions: CountryPickerOption[] = paymentCountries.map(paymentCountryToDialOption);
+  const cashCountryOptions: CountryPickerOption[] = ALL_COUNTRY_CODES.map((country) => ({
+    iso2: country.iso2,
+    name: country.name,
+    dial: country.dial,
+  }));
+  const cashCountry =
+    ALL_COUNTRY_CODES.find((country) => country.iso2 === cashCountryIso2) ||
+    ALL_COUNTRY_CODES.find((country) => country.iso2 === 'RW') ||
+    ALL_COUNTRY_CODES[0];
+  const activePhoneCountry: CountryPickerOption = paymentOption === 'cash'
+    ? { iso2: cashCountry.iso2, name: cashCountry.name, dial: cashCountry.dial }
+    : onlineCountry
+      ? paymentCountryToDialOption(onlineCountry)
+      : { iso2: 'RW', name: 'Rwanda', dial: '250' };
+
   // Per-seat "everything included" price that matches the payment screen total
   // (ticket + service fee + processing fee) for the current seat count, so the
   // agency card always agrees with the PaymentModal.
@@ -499,16 +571,35 @@ export default function BookingWizard() {
   const contactPhoneDisplay = contactPhoneInput;
 
   const handlePhoneInputChange = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').replace(/^250/, '').slice(0, 10);
+    const digits = raw.replace(/\D/g, '').slice(0, 13);
     setPhoneInput(digits);
-    const normalized = digits.replace(/^0+/, '').slice(0, 9);
-    const network = detectPaymentNetwork(digits);
+    const normalized = digits.replace(/^0+/, '');
+    const dial = activePhoneCountry.dial;
+    const network = detectPaymentNetwork(`${dial}${normalized}`, onlineCountry?.code);
     setForm(f => ({
       ...f,
-      phone: `${t('booking.phonePrefix')} ${normalized}`,
-      ...(network ? { paymentMethod: paymentMethodForNetwork(network) } : {}),
+      phone: normalized ? `+${dial} ${normalized}` : '',
+      ...(paymentOption !== 'cash' && network ? { paymentMethod: paymentMethodForNetwork(network) } : {}),
     }));
     if (errors.phone) setErrors(e => ({ ...e, phone: '' }));
+  };
+
+  const handlePhoneCountryChange = (kind: 'online' | 'cash', option: CountryPickerOption) => {
+    if (kind === 'online') {
+      setOnlineCountryIso2(option.iso2);
+      const country = paymentCountries.find((item) => item.iso2 === option.iso2);
+      const firstProvider = country?.providers[0];
+      setForm(f => ({
+        ...f,
+        phone: '',
+        ...(firstProvider ? { paymentMethod: firstProvider.method } : {}),
+      }));
+    } else {
+      setCashCountryIso2(option.iso2);
+      setForm(f => ({ ...f, phone: '' }));
+    }
+    setPhoneInput('');
+    setErrors((e) => ({ ...e, phone: '', contactPhone: '' }));
   };
 
   useEffect(() => {
@@ -620,15 +711,15 @@ export default function BookingWizard() {
         if (!user && !guestName.trim()) {
           e.guestName = t('booking.guestNameRequired', { defaultValue: 'Please enter your name' });
         }
-        const phoneDigits = form.phone.replace(/\D/g, '').replace(/^250/, '');
-        if (!phoneDigits || phoneDigits.length < 9) e.phone = t('booking.phoneRequired');
+        const phoneDigits = phoneInput.replace(/\D/g, '').replace(/^0+/, '');
+        if (phoneDigits.length < 8) e.phone = t('booking.phoneRequired');
       } else {
         if (!form.paymentMethod) e.paymentMethod = t('booking.selectPaymentMethod');
-        const phoneDigits = form.phone.replace(/\D/g, '').replace(/^250/, '');
-        if (!phoneDigits || phoneDigits.length < 9) e.phone = t('booking.phoneRequired');
+        const phoneDigits = phoneInput.replace(/\D/g, '').replace(/^0+/, '');
+        if (phoneDigits.length < 8) e.phone = t('booking.phoneRequired');
         if (useExtraContactPhone) {
-          const contactDigits = (form.contactPhone || form.phone).replace(/\D/g, '').replace(/^250/, '');
-          if (!contactDigits || contactDigits.length < 9) e.contactPhone = t('booking.contactPhoneRequired');
+          const contactDigits = contactPhoneInput.replace(/\D/g, '').replace(/^0+/, '');
+          if (contactDigits.length < 8) e.contactPhone = t('booking.contactPhoneRequired');
         }
       }
     }
@@ -865,9 +956,13 @@ export default function BookingWizard() {
         nationalityCode: nationality?.code,
         paymentMethod: resolvedPaymentMethod,
         paymentChannel: isCash ? 'cash_at_station' : 'pawapay_online',
+        paymentCountry: isCash ? iso3For(cashCountry.iso2) : (onlineCountry?.code || 'RWA'),
         phone: form.phone,
         contactPhone: isCash ? form.phone : (useExtraContactPhone ? (form.contactPhone.trim() || form.phone) : form.phone),
       };
+      if (!isCash && selectedOnlineProvider) {
+        bookingData.paymentProvider = selectedOnlineProvider.provider;
+      }
 
       // Promoter attribution. The server ignores this when there is no code, and
       // rejects self-referral, so it is always safe to send.
@@ -1283,14 +1378,14 @@ export default function BookingWizard() {
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm text-[var(--text-sub)]">Total to pay</span>
-                <span className="text-lg font-semibold text-[var(--text)] tabular-nums">{onlineTotal.toLocaleString()} RWF</span>
+                <span className="text-lg font-semibold text-[var(--text)] tabular-nums">{displayOnlineTotal.toLocaleString()} {onlineCurrency}</span>
               </div>
               {onlineDiscount > 0 ? (
                 <div className="mt-2 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-[var(--text-muted)] line-through tabular-nums">{onlineTotalBeforeDiscount.toLocaleString()} RWF</span>
+                    <span className="text-xs text-[var(--text-muted)] line-through tabular-nums">{displayOnlineTotalBeforeDiscount.toLocaleString()} {onlineCurrency}</span>
                     <span className="text-[11px] font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
-                      Group discount (5%): -{onlineDiscount.toLocaleString()} RWF
+                      Group discount (5%): -{displayOnlineDiscount.toLocaleString()} {onlineCurrency}
                     </span>
                   </div>
                   <p className="text-[11px] text-green-700">Discount applied for booking more than 2 tickets ({form.seats} seats).</p>
@@ -1359,7 +1454,9 @@ export default function BookingWizard() {
                     {t('booking.amountToPay', { defaultValue: 'Amount to pay' })}
                   </span>
                   <span className="font-semibold text-[var(--text)] tabular-nums">
-                    {(paymentOption === 'cash' ? cashTotal : onlineTotal).toLocaleString()} RWF
+                    {paymentOption === 'cash'
+                      ? `${cashTotal.toLocaleString()} ${t('booking.currency')}`
+                      : `${displayOnlineTotal.toLocaleString()} ${onlineCurrency}`}
                   </span>
                 </div>
               )}
@@ -1909,7 +2006,8 @@ export default function BookingWizard() {
         merchantCodeFee={0}
         onlineFee={0}
         merchantTotal={onlineTotal}
-        onlineTotal={onlineTotal}
+        onlineTotal={displayOnlineTotal}
+        onlineCurrency={onlineCurrency}
         cashTotal={cashTotal}
         showMerchantCode={false}
       />
@@ -1932,6 +2030,9 @@ export default function BookingWizard() {
         submitting={submitting}
         onSubmit={handleNext}
         submitError={submitError || undefined}
+        country={cashCountry.iso2}
+        countryOptions={cashCountryOptions}
+        onCountryChange={(option) => handlePhoneCountryChange('cash', option)}
       />
 
       {/* Pay Online modal — opened after choosing the online option. */}
@@ -1956,19 +2057,26 @@ export default function BookingWizard() {
         onToggleExtraContactPhone={() => setUseExtraContactPhone(v => !v)}
         contactPhone={contactPhoneDisplay}
         onContactPhoneChange={(raw) => {
-          const digits = raw.replace(/\D/g, '').replace(/^250/, '').slice(0, 10);
+          const digits = raw.replace(/\D/g, '').slice(0, 13);
           setContactPhoneInput(digits);
-          const normalized = digits.replace(/^0+/, '').slice(0, 9);
-          setForm(f => ({ ...f, contactPhone: `${t('booking.phonePrefix')} ${normalized}` }));
+          const normalized = digits.replace(/^0+/, '');
+          setForm(f => ({
+            ...f,
+            contactPhone: normalized ? `+${activePhoneCountry.dial} ${normalized}` : '',
+          }));
           if (errors.contactPhone) setErrors(e => ({ ...e, contactPhone: '' }));
         }}
         contactPhoneError={errors.contactPhone}
-        total={onlineTotal}
-        discount={onlineDiscount}
-        totalBeforeDiscount={onlineTotalBeforeDiscount}
+        total={displayOnlineTotal}
+        discount={displayOnlineDiscount}
+        totalBeforeDiscount={displayOnlineTotalBeforeDiscount}
+        currency={onlineCurrency}
         origin={form.origin}
         destination={form.destination}
         via={form.via}
+        country={onlineCountry?.iso2 || 'RW'}
+        countryOptions={onlineCountryOptions}
+        onCountryChange={(option) => handlePhoneCountryChange('online', option)}
         submitting={submitting}
         onSubmit={handleNext}
         submitError={submitError || undefined}

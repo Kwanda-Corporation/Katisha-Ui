@@ -160,6 +160,12 @@ export const api = {
   viewTicket: (id: string) => request(`/bookings/${id}/ticket`),
   getTakenSeats: (params: Record<string, string>) => request('/bookings/taken-seats', { params }),
   getPaymentConfig: () => request('/bookings/payment-config'),
+  getPaymentOptions: (params?: { country?: string; phone?: string }) =>
+    request('/bookings/payment-options', {
+      params: params
+        ? Object.fromEntries(Object.entries(params).filter(([, value]) => !!value)) as Record<string, string>
+        : undefined,
+    }),
   getSystemBookings: (params?: Record<string, string>) => request('/bookings/admin/all', { params }),
   downloadSystemBookingsReport: async (params?: Record<string, string>) => {
     let url = `${API_BASE}/bookings/admin/report.pdf`;
