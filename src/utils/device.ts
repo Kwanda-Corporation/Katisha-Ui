@@ -12,3 +12,15 @@ export function isMobileDevice(): boolean {
     : window.innerWidth <= 767;
   return uaMobile || narrow;
 }
+
+/**
+ * iOS/iPadOS detection. The iOS app is not on the App Store yet, so iOS
+ * visitors should skip the "download the app" step and go straight to booking.
+ * iPadOS 13+ reports a desktop Macintosh UA, so touch support is also checked.
+ */
+export function isIOSDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return /Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+}

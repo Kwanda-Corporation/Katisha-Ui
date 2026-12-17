@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import ReactCountryFlag from 'react-country-flag'
 import { SCRIPT_FONT, Sparkles, SquigglyUnderline } from '../../components/website/HandDrawn'
 import PlayStoreButton from '../../components/website/PlayStoreButton'
-import { isMobileDevice } from '../../utils/device'
+import { isMobileDevice, isIOSDevice } from '../../utils/device'
 
 const ROLE_HOME: Record<string, string> = {
   system_admin: '/dashboard/overview-admin',
@@ -52,9 +52,10 @@ export default function Onboarding() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
-  // Mobile visitors get a second step offering the app; desktop goes straight
-  // to the booking area after choosing a language.
+  // Android mobile visitors get a second step offering the Play Store app;
+  // desktop and iOS visitors (iOS app not released yet) go straight to booking.
   const [step, setStep] = useState<'language' | 'app'>('language')
+  const showAppStep = () => isMobileDevice() && !isIOSDevice()
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -65,13 +66,13 @@ export default function Onboarding() {
 
   // If the viewport grows to desktop while the app step is open, skip it.
   useEffect(() => {
-    if (step === 'app' && !isMobileDevice()) navigate('/book', { replace: true })
+    if (step === 'app' && !showAppStep()) navigate('/book', { replace: true })
   }, [step, navigate])
 
   const handleLanguageSelect = (code: string) => {
     i18n.changeLanguage(code)
     localStorage.setItem('vdk_lang', code)
-    if (isMobileDevice()) {
+    if (showAppStep()) {
       setStep('app')
     } else {
       navigate('/book')
