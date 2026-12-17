@@ -539,7 +539,7 @@ export default function PaymentModal({
         <div className="flex-1 min-w-0 flex flex-col overflow-y-auto">
           {!useFreeTicket && (
             <div className="px-5 pt-4 sm:px-7 sm:pt-5 pb-3 border-b border-[#E5E7EB]">
-              <h4 className="min-w-0 pr-9 mb-3 text-[15px] font-bold leading-tight text-[#111827]">
+              <h4 className="min-w-0 pr-9 mb-6 text-[15px] font-bold leading-tight text-[#111827]">
                 {t('booking.payOption1', { method: providerName })}
               </h4>
               <CountryCodePicker

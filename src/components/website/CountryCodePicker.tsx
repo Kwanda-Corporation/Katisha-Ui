@@ -229,10 +229,10 @@ export default function CountryCodePicker({
       {/* One control, one border: country trigger and phone input are split by
           an inset divider so it reads as a single modern phone field. */}
       <div
-        className={`flex items-stretch h-12 sm:h-[52px] overflow-hidden rounded-2xl border bg-white transition-all duration-200 ${
+        className={`flex items-stretch h-12 sm:h-14 overflow-hidden rounded-2xl border-[1.5px] bg-white shadow-[0_4px_14px_-6px_rgba(15,23,42,0.18)] transition-all duration-200 ${
           invalid
             ? 'border-[#FCA5A5] focus-within:border-[#EF4444] focus-within:ring-2 focus-within:ring-[#EF4444]/20'
-            : 'border-[#E5E7EB] focus-within:border-[#064187] focus-within:ring-2 focus-within:ring-[#064187]/20'
+            : 'border-[#94A3B8] focus-within:border-[#064187] focus-within:ring-2 focus-within:ring-[#064187]/20'
         } ${disabled ? 'opacity-60' : ''}`}
       >
         <button
