@@ -553,6 +553,7 @@ export default function PaymentModal({
                 invalid={!!phoneError}
                 maxLength={13}
                 title={t('booking.selectPaymentCountry', { defaultValue: 'Select payment country' })}
+                className="mt-[5px]"
               />
               {phoneError && <p className="text-xs text-[#DC2626] mt-2">{phoneError}</p>}
               <p className="text-[13px] text-[#52525B] leading-relaxed mt-2">{t('booking.payInstructions')}</p>
