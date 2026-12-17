@@ -14,6 +14,8 @@ interface CashPaymentModalProps {
   onGuestNameChange?: (value: string) => void;
   guestNameError?: string;
   total: number;
+  /** Customer-facing currency for the displayed total (defaults to RWF). */
+  currency?: string;
   submitting?: boolean;
   onSubmit: () => void;
   submitError?: string;
@@ -34,6 +36,7 @@ export default function CashPaymentModal({
   onGuestNameChange,
   guestNameError,
   total,
+  currency: currencyProp,
   submitting = false,
   onSubmit,
   submitError,
@@ -42,7 +45,7 @@ export default function CashPaymentModal({
   onCountryChange,
 }: CashPaymentModalProps) {
   const { t } = useTranslation();
-  const currency = t('booking.currency');
+  const currency = currencyProp || t('booking.currency');
   const selectedCountry = countryOptions.find((option) => option.iso2 === country);
   const phonePlaceholder = selectedCountry && selectedCountry.dial !== '250'
     ? t('booking.phonePlaceholder', { defaultValue: '7XX XXX XXX' })

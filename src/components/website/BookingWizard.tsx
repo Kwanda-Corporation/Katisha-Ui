@@ -546,11 +546,14 @@ export default function BookingWizard() {
     iso2: country.iso2,
     name: country.name,
     dial: country.dial,
+    currency: country.currency,
   }));
   const cashCountry =
     ALL_COUNTRY_CODES.find((country) => country.iso2 === cashCountryIso2) ||
     ALL_COUNTRY_CODES.find((country) => country.iso2 === 'RW') ||
     ALL_COUNTRY_CODES[0];
+  const cashCurrency = cashCountry.currency || 'RWF';
+  const displayCashTotal = convertFromRwf(cashTotal, cashCurrency, paymentRates);
   const activePhoneCountry: CountryPickerOption = paymentOption === 'cash'
     ? { iso2: cashCountry.iso2, name: cashCountry.name, dial: cashCountry.dial }
     : onlineCountry
@@ -1455,7 +1458,7 @@ export default function BookingWizard() {
                   </span>
                   <span className="font-semibold text-[var(--text)] tabular-nums">
                     {paymentOption === 'cash'
-                      ? `${cashTotal.toLocaleString()} ${t('booking.currency')}`
+                      ? `${displayCashTotal.toLocaleString()} ${cashCurrency}`
                       : `${displayOnlineTotal.toLocaleString()} ${onlineCurrency}`}
                   </span>
                 </div>
@@ -2008,7 +2011,8 @@ export default function BookingWizard() {
         merchantTotal={onlineTotal}
         onlineTotal={displayOnlineTotal}
         onlineCurrency={onlineCurrency}
-        cashTotal={cashTotal}
+        cashTotal={displayCashTotal}
+        cashCurrency={cashCurrency}
         showMerchantCode={false}
       />
 
@@ -2026,7 +2030,8 @@ export default function BookingWizard() {
           if (errors.guestName) setErrors(e => ({ ...e, guestName: '' }));
         }}
         guestNameError={errors.guestName}
-        total={cashTotal}
+        total={displayCashTotal}
+        currency={cashCurrency}
         submitting={submitting}
         onSubmit={handleNext}
         submitError={submitError || undefined}

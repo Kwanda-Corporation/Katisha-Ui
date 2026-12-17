@@ -34,6 +34,8 @@ export interface PaymentOptionsResponse {
 export const FALLBACK_RATES: Record<string, number> = {
   RWF: 1,
   USD: 1479.54,
+  EUR: 1618.2,
+  GBP: 1938.0,
   KES: 11.36,
   UGX: 0.3511,
   TZS: 0.5511,

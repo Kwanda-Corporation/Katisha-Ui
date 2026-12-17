@@ -17,6 +17,8 @@ interface PaymentMethodSelectProps {
   showMerchantCode?: boolean;
   /** Currency for the online total (selected payment country currency). */
   onlineCurrency?: string;
+  /** Currency for the cash-on-arrival total (selected country currency). */
+  cashCurrency?: string;
 }
 
 export default function PaymentMethodSelect({
@@ -29,10 +31,12 @@ export default function PaymentMethodSelect({
   cashTotal,
   showMerchantCode = true,
   onlineCurrency,
+  cashCurrency,
 }: PaymentMethodSelectProps) {
   const { t } = useTranslation();
   const currency = t('booking.currency');
   const displayOnlineCurrency = onlineCurrency || currency;
+  const displayCashCurrency = cashCurrency || currency;
 
   return (
     <ModalFrame
@@ -173,7 +177,7 @@ export default function PaymentMethodSelect({
                       </p>
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-lg font-extrabold text-[#111827] tabular-nums">{cashTotal.toLocaleString()}</span>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-green-600">{currency}</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-green-600">{displayCashCurrency}</span>
                       </div>
                     </div>
                   )}
