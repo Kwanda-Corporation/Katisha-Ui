@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import ReactCountryFlag from 'react-country-flag';
@@ -16,34 +16,47 @@ export interface CountryPickerOption {
   currency?: string;
 }
 
-interface CountryCodePickerProps {
+interface CountryPhoneInputProps {
+  /** Visible field label above the combined control. */
   label?: string;
+  /** Selected country ISO2. */
   value: string;
   options: CountryPickerOption[];
   onChange: (option: CountryPickerOption) => void;
-  placeholder?: string;
+  /** National phone number without the dial code. */
+  phoneValue: string;
+  onPhoneChange: (value: string) => void;
+  phonePlaceholder?: string;
+  /** Highlight the control in the error style. */
+  invalid?: boolean;
   disabled?: boolean;
   id?: string;
-  /** Title shown at the top of the picker sheet. */
+  maxLength?: number;
+  /** Title shown at the top of the country picker sheet. */
   title?: string;
   className?: string;
 }
 
 /**
- * Searchable, flag-based country code picker built as a bottom-sheet modal on
- * phones and a centred card on desktop, matching the rest of the booking UI.
+ * Combined country-code + phone-number input. The flag/dial trigger and the
+ * phone input share one rounded outline (matching the rest of the booking
+ * inputs), and tapping the trigger opens a searchable country picker sheet.
  */
 export default function CountryCodePicker({
   label,
   value,
   options,
   onChange,
-  placeholder,
+  phoneValue,
+  onPhoneChange,
+  phonePlaceholder,
+  invalid = false,
   disabled = false,
   id,
+  maxLength = 13,
   title,
   className = '',
-}: CountryCodePickerProps) {
+}: CountryPhoneInputProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -99,156 +112,165 @@ export default function CountryCodePicker({
     setQuery('');
   };
 
+  const picker = open && typeof document !== 'undefined'
+    ? createPortal(
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-[1200] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={close}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[85vh] sm:max-h-[70vh] flex flex-col overflow-hidden"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="px-5 sm:px-6 pt-5 pb-3 shrink-0">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-[#111827]">
+                    {title || t('booking.country', { defaultValue: 'Country' })}
+                  </h2>
+                  <p className="text-[13px] text-[#52525B] mt-0.5">
+                    {t('booking.selectCountryHint', {
+                      defaultValue: 'Choose your country to set the phone code and currency.',
+                    })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label={t('booking.close', { defaultValue: 'Close' })}
+                  className="w-9 h-9 rounded-xl bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#52525B] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="relative mt-4">
+                <Search
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A] pointer-events-none"
+                />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('auth.searchCountry', { defaultValue: 'Search country…' })}
+                  className="w-full h-12 rounded-2xl border border-[#E5E7EB] bg-white pl-10 pr-4 text-sm outline-none transition-all focus:border-[#064187] focus:ring-2 focus:ring-[#064187]/20 placeholder:text-[#A1A1AA]"
+                />
+              </div>
+            </div>
+            <div className="min-h-0 overflow-y-auto px-2.5 sm:px-3 pb-4">
+              {filtered.length === 0 ? (
+                <div className="py-10 text-center text-sm text-[#52525B]">
+                  {t('auth.noCountriesFound', { defaultValue: 'No countries found' })}
+                </div>
+              ) : (
+                <div className="flex flex-col">
+                  {filtered.map((option) => {
+                    const isSelected = option.iso2 === selected?.iso2;
+                    return (
+                      <button
+                        key={option.iso2}
+                        type="button"
+                        onClick={() => pick(option)}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer border-none ${
+                          isSelected ? 'bg-[#EFF6FF]' : 'bg-transparent hover:bg-[#F4F4F5]'
+                        }`}
+                      >
+                        <ReactCountryFlag
+                          countryCode={option.iso2}
+                          svg
+                          style={{ fontSize: '22px', lineHeight: '22px' }}
+                          aria-label={option.name}
+                        />
+                        <span className="flex-1 min-w-0">
+                          <span
+                            className={`block truncate text-[15px] ${
+                              isSelected ? 'font-bold text-[#0854AE]' : 'font-medium text-[#111827]'
+                            }`}
+                          >
+                            {option.name}
+                          </span>
+                          <span className="block text-xs text-[#71717A] tabular-nums">
+                            +{option.dial}
+                            {option.currency ? ` · ${option.currency}` : ''}
+                          </span>
+                        </span>
+                        {isSelected && <Check size={16} className="text-[#0854AE] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>,
+        document.body,
+      )
+    : null;
+
   return (
     <div className={`min-w-0 ${className}`}>
       {label && (
         <label
           htmlFor={id}
-          className="block mb-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]"
+          className="block mb-1.5 text-sm font-semibold text-[#111827]"
         >
           {label}
         </label>
       )}
-      <button
-        id={id}
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="w-full h-12 sm:h-[52px] rounded-2xl border border-[#E5E7EB] bg-white px-3.5 text-left outline-none transition-all duration-200 flex items-center gap-2.5 cursor-pointer hover:border-[#064187] focus-visible:border-[#064187] focus-visible:ring-2 focus-visible:ring-[#064187]/20 disabled:opacity-60 disabled:cursor-not-allowed"
+      {/* One control, one border: country trigger and phone input are split by
+          an inset divider so it reads as a single modern phone field. */}
+      <div
+        className={`flex items-stretch h-12 sm:h-[52px] overflow-hidden rounded-2xl border bg-white transition-all duration-200 ${
+          invalid
+            ? 'border-[#FCA5A5] focus-within:border-[#EF4444] focus-within:ring-2 focus-within:ring-[#EF4444]/20'
+            : 'border-[#E5E7EB] focus-within:border-[#064187] focus-within:ring-2 focus-within:ring-[#064187]/20'
+        } ${disabled ? 'opacity-60' : ''}`}
       >
-        {selected ? (
-          <>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={selected ? `${selected.name} +${selected.dial}` : t('booking.country', { defaultValue: 'Country' })}
+          className="flex shrink-0 items-center gap-1.5 border-0 border-r border-[#E5E7EB] bg-white pl-3 pr-2.5 text-left transition-colors cursor-pointer hover:bg-[#F8FAFC] focus:outline-none disabled:cursor-not-allowed"
+        >
+          {selected ? (
             <ReactCountryFlag
               countryCode={selected.iso2}
               svg
-              style={{ fontSize: '21px', lineHeight: '21px' }}
-              aria-label={selected.name}
+              style={{ fontSize: '20px', lineHeight: '20px' }}
             />
-            <span className="flex-1 min-w-0 flex items-center gap-1.5">
-              <span className="truncate text-sm font-semibold text-[#111827]">{selected.name}</span>
-              <span className="shrink-0 text-xs font-medium text-[#71717A] tabular-nums">+{selected.dial}</span>
-            </span>
-            {selected.currency && selected.currency !== 'RWF' && (
-              <span className="hidden sm:inline-flex shrink-0 items-center rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0854AE]">
-                {selected.currency}
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="flex-1 truncate text-sm text-[#A1A1AA]">
-            {placeholder || t('booking.country', { defaultValue: 'Country' })}
+          ) : null}
+          <span className="text-sm font-semibold text-[#111827] tabular-nums">
+            +{selected?.dial || '250'}
           </span>
-        )}
-        <ChevronDown size={16} className="shrink-0 text-[#71717A]" />
-      </button>
-
-      <AnimatePresence>
-        {open && typeof document !== 'undefined' && createPortal(
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-[1200] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
-            onClick={close}
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              initial={{ opacity: 0, y: 24, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 14, scale: 0.98 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[85vh] sm:max-h-[70vh] flex flex-col overflow-hidden"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="px-5 sm:px-6 pt-5 pb-3 shrink-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-[#111827]">
-                      {title || t('booking.country', { defaultValue: 'Country' })}
-                    </h2>
-                    <p className="text-[13px] text-[#52525B] mt-0.5">
-                      {t('booking.selectCountryHint', {
-                        defaultValue: 'Choose your country to set the phone code and currency.',
-                      })}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={close}
-                    aria-label={t('booking.close', { defaultValue: 'Close' })}
-                    className="w-9 h-9 rounded-xl bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#52525B] flex items-center justify-center transition-colors cursor-pointer border-none shrink-0"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-                <div className="relative mt-4">
-                  <Search
-                    size={16}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A] pointer-events-none"
-                  />
-                  <input
-                    ref={searchRef}
-                    type="text"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t('auth.searchCountry', { defaultValue: 'Search country…' })}
-                    className="w-full h-12 rounded-2xl border border-[#E5E7EB] bg-white pl-10 pr-4 text-sm outline-none transition-all focus:border-[#064187] focus:ring-2 focus:ring-[#064187]/20 placeholder:text-[#A1A1AA]"
-                  />
-                </div>
-              </div>
-              <div className="min-h-0 overflow-y-auto px-2.5 sm:px-3 pb-4">
-                {filtered.length === 0 ? (
-                  <div className="py-10 text-center text-sm text-[#52525B]">
-                    {t('auth.noCountriesFound', { defaultValue: 'No countries found' })}
-                  </div>
-                ) : (
-                  <div className="flex flex-col">
-                    {filtered.map((option) => {
-                      const isSelected = option.iso2 === selected?.iso2;
-                      return (
-                        <button
-                          key={option.iso2}
-                          type="button"
-                          onClick={() => pick(option)}
-                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer border-none ${
-                            isSelected ? 'bg-[#EFF6FF]' : 'bg-transparent hover:bg-[#F4F4F5]'
-                          }`}
-                        >
-                          <ReactCountryFlag
-                            countryCode={option.iso2}
-                            svg
-                            style={{ fontSize: '22px', lineHeight: '22px' }}
-                            aria-label={option.name}
-                          />
-                          <span className="flex-1 min-w-0">
-                            <span
-                              className={`block truncate text-[15px] ${
-                                isSelected ? 'font-bold text-[#0854AE]' : 'font-medium text-[#111827]'
-                              }`}
-                            >
-                              {option.name}
-                            </span>
-                            <span className="block text-xs text-[#71717A] tabular-nums">
-                              +{option.dial}
-                              {option.currency ? ` · ${option.currency}` : ''}
-                            </span>
-                          </span>
-                          {isSelected && <Check size={16} className="text-[#0854AE] shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>,
-          document.body,
-        )}
-      </AnimatePresence>
+          <ChevronDown size={14} className="shrink-0 text-[#71717A]" />
+        </button>
+        <input
+          id={id}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          disabled={disabled}
+          value={phoneValue}
+          onChange={(event) => onPhoneChange(event.target.value)}
+          placeholder={phonePlaceholder}
+          aria-invalid={invalid}
+          maxLength={maxLength}
+          className="min-w-0 flex-1 border-0 bg-white pl-3.5 pr-3 text-base outline-none placeholder:text-[#A1A1AA] disabled:cursor-not-allowed"
+        />
+      </div>
+      {picker}
     </div>
   );
 }

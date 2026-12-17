@@ -542,36 +542,18 @@ export default function PaymentModal({
               <h4 className="min-w-0 pr-9 mb-3 text-[15px] font-bold leading-tight text-[#111827]">
                 {t('booking.payOption1', { method: providerName })}
               </h4>
-              {countryOptions.length > 0 && onCountryChange && (
-                <CountryCodePicker
-                  id="payment-country"
-                  label={t('booking.country', { defaultValue: 'Country' })}
-                  value={country || selectedCountry?.iso2 || ''}
-                  options={countryOptions}
-                  onChange={onCountryChange}
-                  title={t('booking.selectPaymentCountry', { defaultValue: 'Select payment country' })}
-                  className="mb-3"
-                />
-              )}
-              <div className="relative">
-                <Smartphone size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#71717A] pointer-events-none" />
-                <input
-                  id="payment-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phoneValue}
-                  onChange={e => onPhoneChange(e.target.value)}
-                  placeholder={phonePlaceholder}
-                  aria-invalid={!!phoneError}
-                  maxLength={12}
-                  className={`w-full h-12 sm:h-14 rounded-2xl border bg-white pl-11 pr-4 text-base outline-none placeholder:text-[#A1A1AA] transition-all duration-200 ${
-                    phoneError
-                      ? 'border-[#FCA5A5] focus:border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/20'
-                      : 'border-gray-400 border-dashed focus:border-[#064187] focus:ring-2 focus:ring-[#064187]/20'
-                  }`}
-                />
-              </div>
+              <CountryCodePicker
+                id="payment-phone"
+                value={country || selectedCountry?.iso2 || 'RW'}
+                options={countryOptions}
+                onChange={(option) => onCountryChange?.(option)}
+                phoneValue={phoneValue}
+                onPhoneChange={onPhoneChange}
+                phonePlaceholder={phonePlaceholder}
+                invalid={!!phoneError}
+                maxLength={13}
+                title={t('booking.selectPaymentCountry', { defaultValue: 'Select payment country' })}
+              />
               {phoneError && <p className="text-xs text-[#DC2626] mt-2">{phoneError}</p>}
               <p className="text-[13px] text-[#52525B] leading-relaxed mt-2">{t('booking.payInstructions')}</p>
             </div>

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Banknote, Check, Loader, Smartphone, User, X } from 'lucide-react';
+import { AlertCircle, Banknote, Loader, User, X } from 'lucide-react';
 import { ModalFrame, MODAL_VIEWPORT_HEIGHT } from './PaymentModal';
 import CountryCodePicker, { type CountryPickerOption } from './CountryCodePicker';
 
@@ -68,21 +68,9 @@ export default function CashPaymentModal({
           <X size={16} />
         </button>
 
-        {/* Sidebar (desktop) */}
+        {/* Sidebar (desktop) — amount only; the method is shown in the main panel */}
         <div className="hidden md:flex w-[210px] shrink-0 flex-col bg-zinc-50 px-4 py-6 overflow-y-auto">
-          <h4 className="text-base font-bold text-[#111827] px-1 mb-3">
-            {t('booking.paymentMethod', { defaultValue: 'Payment method' })}
-          </h4>
-          <div className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.18)]">
-            <span className="w-8 h-8 rounded-full bg-[#F0FDF4] flex items-center justify-center shrink-0">
-              <Banknote size={16} className="text-green-600" />
-            </span>
-            <span className="flex-1 min-w-0 text-sm font-bold text-[#111827]">
-              {t('booking.payCashAtStation', { defaultValue: 'Pay cash at the bus station' })}
-            </span>
-            <Check size={16} className="text-[#0854AE] shrink-0" />
-          </div>
-          <div className="rounded-2xl px-3.5 py-3 mt-20">
+          <div className="rounded-2xl px-3.5 py-3">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-0.5">
               {t('booking.amountToPay', { defaultValue: 'Amount to pay' })}
             </p>
@@ -142,39 +130,19 @@ export default function CashPaymentModal({
             )}
 
             <div className="space-y-2">
-              {countryOptions.length > 0 && onCountryChange && (
-                <CountryCodePicker
-                  id="cash-country"
-                  label={t('booking.country', { defaultValue: 'Country' })}
-                  value={country || selectedCountry?.iso2 || ''}
-                  options={countryOptions}
-                  onChange={onCountryChange}
-                  title={t('booking.selectCountry', { defaultValue: 'Select country' })}
-                  className="mb-1"
-                />
-              )}
-              <label htmlFor="cash-contact-phone" className="block text-sm font-semibold text-[#111827]">
-                {t('booking.contactPhone', { defaultValue: 'Phone number' })}
-              </label>
-              <div className="relative">
-                <Smartphone size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#71717A] pointer-events-none" />
-                <input
-                  id="cash-contact-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phoneValue}
-                  onChange={e => onPhoneChange(e.target.value)}
-                  placeholder={phonePlaceholder}
-                  aria-invalid={!!phoneError}
-                  maxLength={12}
-                  className={`w-full h-12 sm:h-14 rounded-2xl border bg-white pl-11 pr-4 text-base outline-none placeholder:text-[#A1A1AA] transition-all duration-200 ${
-                    phoneError
-                      ? 'border-[#FCA5A5] focus:border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/20'
-                      : 'border-[#E5E7EB] focus:border-[#064187] focus:ring-2 focus:ring-[#064187]/20'
-                  }`}
-                />
-              </div>
+              <CountryCodePicker
+                id="cash-contact-phone"
+                label={t('booking.contactPhone', { defaultValue: 'Phone number' })}
+                value={country || selectedCountry?.iso2 || 'RW'}
+                options={countryOptions}
+                onChange={(option) => onCountryChange?.(option)}
+                phoneValue={phoneValue}
+                onPhoneChange={onPhoneChange}
+                phonePlaceholder={phonePlaceholder}
+                invalid={!!phoneError}
+                maxLength={13}
+                title={t('booking.selectCountry', { defaultValue: 'Select country' })}
+              />
               {phoneError && <p className="text-xs text-[#DC2626]">{phoneError}</p>}
               <p className="text-xs text-[#52525B] leading-relaxed">
                 {t('booking.cashContactDesc', {
